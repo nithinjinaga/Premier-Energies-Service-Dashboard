@@ -93,7 +93,7 @@
   --w-kpi-min:220px;
   --w-g2:440px;
   --w-g3:320px;
-  --w-badge-min:200px;
+
   --w-cell:56px;
   --w-pop:340px;
   --w-search-open:248px;
@@ -190,12 +190,29 @@ button,input,select{font-family:var(--font)}
 .toptrend{margin-bottom:var(--s-6)}
 
 /* ---------- top-3 strip ---------- */
-.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-badge-min),1fr));gap:var(--s-3);margin-bottom:var(--s-4)}
-.badge{display:flex;align-items:center;gap:var(--s-2);background:var(--bg-surface);border:var(--bw) solid var(--border);border-left:var(--bw-2) solid var(--c0);border-radius:var(--r-lg);padding:var(--s-3) var(--s-4);font-size:var(--fs-body);font-weight:500;color:var(--text-1)}
-.badge.b1{border-left-color:var(--c1)}
-.badge.b2{border-left-color:var(--c2)}
-.badge .rank{width:var(--s-5);height:var(--s-5);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);font-weight:700;color:var(--rk,var(--text-3));background:var(--bg-subtle);flex:none}
-.badge b{font-weight:700;color:var(--text-1);font-variant-numeric:tabular-nums}
+.t3cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-3);margin-bottom:var(--s-4)}
+.t3card{display:flex;flex-direction:column;gap:var(--s-3);text-align:left;font:inherit;color:var(--text-1);padding:var(--s-3) var(--s-4);border-radius:var(--r-lg);border:var(--bw) solid var(--border);background:var(--bg-surface);cursor:pointer}
+.t3card[aria-pressed="true"]{border-color:var(--sc);box-shadow:0 0 0 1px var(--sc)}
+.t3card:focus-visible{outline:2px solid var(--sc);outline-offset:2px}
+.t3top{display:flex;justify-content:space-between;gap:var(--s-3)}
+.t3l{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
+.t3n{display:flex;align-items:center;gap:var(--s-2);font-size:var(--fs-small);font-weight:600}
+.t3n i,.t3lh i{width:10px;height:10px;border-radius:50%;background:var(--sc);flex:none;display:inline-block}
+.t3v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.t3s{font-size:var(--fs-small);color:var(--text-3)}
+.t3r{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:var(--s-1);flex:none}
+.t3r polyline{fill:none;stroke:var(--sc);stroke-width:1.5;stroke-linejoin:round}
+.t3ch{font-size:var(--fs-small);font-weight:700;border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.t3ch.up{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.t3ch.dn{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
+.t3bar{display:block;height:4px;border-radius:999px;background:var(--bg-subtle);overflow:hidden}
+.t3bar span{display:block;height:100%;background:var(--sc)}
+.t3insight{font-size:var(--fs-body);color:var(--text-1);margin-bottom:var(--s-3)}
+.t3lane{margin-top:var(--s-3)}
+.t3lh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--s-1) var(--s-3);font-size:var(--fs-small);color:var(--text-3)}
+.t3lh span{display:flex;align-items:center;gap:6px}
+.t3lh b{color:var(--text-1);font-weight:600;font-variant-numeric:tabular-nums}
+.chartbox.lane{height:56px}
 
 /* ---------- table ---------- */
 table{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
@@ -296,7 +313,7 @@ tbody tr:hover td{background:var(--bg-subtle)}
   .g2,.g3{grid-template-columns:1fr}
   .card.span2{grid-column:span 1}
   .card{padding:var(--s-4)}
-  .badges{grid-template-columns:1fr}
+  .t3cards{grid-template-columns:1fr}
   .tablebar{flex-direction:column;align-items:stretch}
   .tablebar input{min-width:100%;height:var(--h-touch)}
   tbody td{font-size:var(--fs-small);padding:var(--s-2) var(--s-2)}
@@ -345,8 +362,7 @@ tbody tr:hover td{background:var(--bg-subtle)}
 .kpi,.card{background:var(--sheen);backdrop-filter:blur(var(--blur)) saturate(180%);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);border:var(--bw) solid var(--glass-brd);box-shadow:var(--shadow-card)}
 .kpi:hover,.card:hover{transform:translateY(var(--n-lift));border-color:var(--glass-brd-2)}
 
-.badge{background:var(--glass);border:var(--bw) solid var(--glass-brd)}
-.badge .rank{background:var(--glass-2)}
+.t3card{background:var(--glass);border-color:var(--glass-brd)}
 thead th{background:var(--glass);backdrop-filter:blur(var(--blur-sm)) saturate(180%);-webkit-backdrop-filter:blur(var(--blur-sm)) saturate(180%)}
 tbody tr:nth-child(even) td{background:var(--row-tint)}
 tbody tr:hover td{background:var(--row-tint)}
@@ -372,12 +388,12 @@ tbody tr:hover td{background:var(--row-tint)}
   html{scroll-behavior:auto}
 }
 @media (prefers-reduced-transparency:reduce){
-  .rail,.topbar,.filters,.kpi,.card,.badge,.month-pop,thead th{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .rail,.topbar,.filters,.kpi,.card,.t3card,.month-pop,thead th{backdrop-filter:none;-webkit-backdrop-filter:none}
   .rail,.topbar{background:var(--bg-surface);border-color:var(--border)}
   .filters,.month-pop{background:var(--bg-surface)}
 }
 @media (prefers-contrast:more){
-  .rail,.topbar,.filters,.kpi,.card,.badge,.month-pop,thead th{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .rail,.topbar,.filters,.kpi,.card,.t3card,.month-pop,thead th{backdrop-filter:none;-webkit-backdrop-filter:none}
   .rail,.topbar,.kpi,.card,.filters,.month-pop{background:var(--bg-surface);border:var(--bw) solid var(--border-strong)}
 }
 /* PROTOTYPE MATCH ROUND 2 — Overview head order, big KPI cards, pill toolbar
@@ -456,7 +472,7 @@ tbody tr:hover td{background:var(--row-tint)}
   </div>
   <div class="rail-label">Menu</div>
   <nav class="rail-nav">
-    <a class="rl active" href="#sec-top3"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Top 3 Problems — Trend</a>
+    <a class="rl active" href="#sec-top3"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Top 3 Problems</a>
     <a class="rl" href="#sec-defects"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>Defect Breakdown</a>
     <a class="rl" href="#sec-segments"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 8.5 4.75L12 11.5 3.5 6.75 12 2z"/><path d="m3.5 11.25 8.5 4.75 8.5-4.75"/><path d="m3.5 15.75 8.5 4.75 8.5-4.75"/></svg>Segments</a>
     <a class="rl" href="#sec-geo"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Geography &amp; TAT</a>
@@ -499,10 +515,12 @@ tbody tr:hover td{background:var(--row-tint)}
     </div>
 
     <div class="card toptrend" id="sec-top3">
-      <h3>Top 3 Problems — Trend</h3>
-      <div class="hint">The 3 largest defect types for the current month selection, tracked across all months. Recalculates as you change filters.</div>
-      <div class="badges" id="top3badges"></div>
-      <div class="chartbox hero"><canvas id="chTop3"></canvas></div>
+      <h3>Top 3 Problems</h3>
+      <div class="hint">The 3 largest defect types for the selected months and filters. Click a card to focus it; the other two keep their own lanes and scale.</div>
+      <div class="t3cards" id="top3cards"></div>
+      <div class="t3insight" id="top3insight"></div>
+      <div class="chartbox tall"><canvas id="chTop3"></canvas></div>
+      <div id="top3lanes"></div>
     </div>
 
     <div class="section-title" id="sec-defects">Defect Breakdown</div>
@@ -862,6 +880,58 @@ function mkLines(id,labels,datasets){
       elements:{line:{tension:.3,borderWidth:mob?2:3},point:{radius:0,hitRadius:14,hoverRadius:mob?4:5.5,hoverBorderWidth:0,pointBackgroundColor:c=>c.dataset.borderColor||COLORS[0]}}}});
 }
 
+// ---------- Top 3 problems: focus view ----------
+let t3Focus=0;
+function drawTop3(selM,wd){
+  const top3rows=query("SELECT subcategory,SUM(weight) as total FROM complaints"+wd+" GROUP BY subcategory ORDER BY total DESC LIMIT 3");
+  if(t3Focus>=top3rows.length)t3Focus=0;
+  const L=selM.map(m=>MLABEL[m]),n=selM.length,tm={};
+  if(top3rows.length){
+    const inList=top3rows.map(r=>"'"+esc(r.subcategory)+"'").join(',');
+    query("SELECT month,subcategory,SUM(weight) as total FROM complaints"+buildWhere({defects:true,months:false})+
+      " AND subcategory IN ("+inList+") AND month IN ("+monthList()+") GROUP BY month,subcategory")
+      .forEach(r=>{(tm[r.subcategory]=tm[r.subcategory]||{})[r.month]=r.total;});
+  }
+  const ser=top3rows.map((r,i)=>({n:r.subcategory,t:r.total,i,c:COLORS[i],v:selM.map(m=>(tm[r.subcategory]||{})[m]||0)}));
+  const TT=ser.reduce((a,x)=>a+x.t,0);
+  const pct=x=>n>1&&x.v[n-2]?Math.round((x.v[n-1]-x.v[n-2])/x.v[n-2]*1000)/10:null;
+  const chS=ch=>ch===null?'':(ch>0?'+':'')+ch+'%';
+  const spark=v=>{const mx=Math.max(...v)||1;return v.map((y,j)=>(v.length>1?j/(v.length-1)*120:60).toFixed(1)+','+(30-y/mx*28).toFixed(1)).join(' ');};
+  const cards=document.getElementById('top3cards');
+  cards.innerHTML=ser.map(x=>{const ch=pct(x),sh=TT?x.t/TT*100:0;
+    return `<button type="button" class="t3card" aria-pressed="${x.i===t3Focus}" data-i="${x.i}" style="--sc:${x.c}">`+
+      `<span class="t3top"><span class="t3l"><span class="t3n"><i></i>${h(x.n)}</span><span class="t3v">${x.t.toLocaleString()}</span>`+
+      `<span class="t3s">modules · ${Math.round(sh)}% of top 3</span></span>`+
+      `<span class="t3r">${ch===null?'':`<span class="t3ch ${ch>0?'up':'dn'}">${chS(ch)}</span>`}`+
+      `<svg width="120" height="32" viewBox="0 0 120 32" aria-hidden="true"><polyline points="${spark(x.v)}"/></svg></span></span>`+
+      `<span class="t3bar"><span style="width:${sh.toFixed(1)}%"></span></span></button>`;}).join('');
+  cards.onclick=e=>{const b=e.target.closest('.t3card');if(b){t3Focus=+b.dataset.i;drawTop3(selM,wd);}};
+  const f=ser[t3Focus],ins=document.getElementById('top3insight'),lanes=document.getElementById('top3lanes');
+  ins.textContent='';lanes.innerHTML='';
+  if(!f){mkLines('chTop3',L,[{label:'No defects',data:L.map(()=>0),borderColor:COLORS[0]}]);return;}
+  if(n===1){mkBar('chTop3',ser.map(x=>x.n),ser.map(x=>x.v[0]),{colors:c=>grads(c,'--c'+c.dataIndex,.95,.5)});return;}
+  const so=[...f.v].sort((a,b)=>a-b),q=p=>so[Math.round(p*(n-1))],z=f.v[n-1],ch=pct(f);
+  ins.innerHTML=`<b>${h(f.n)}</b> · ${L[n-1]}: ${z.toLocaleString()}`+(ch===null?'':`, ${ch>0?'up':'down'} ${Math.abs(ch)}% on ${L[n-2]}`)+
+    `, ${z>q(.75)?'above':z<q(.25)?'below':'within'} its usual ${q(.25).toLocaleString()}–${q(.75).toLocaleString()} a month`;
+  const others=ser.filter(x=>x.i!==t3Focus);
+  lanes.innerHTML=others.map((x,k)=>`<div class="t3lane"><div class="t3lh"><span><i style="background:${x.c}"></i><b>${h(x.n)}</b>own scale, top ${Math.max(...x.v).toLocaleString()}</span>`+
+    `<span><b>${L[n-1]}: ${x.v[n-1].toLocaleString()}</b>${chS(pct(x))}</span></div><div class="chartbox lane"><canvas id="chTop3l${k}"></canvas></div></div>`).join('');
+  const avg=f.v.reduce((a,b)=>a+b,0)/n;
+  // ponytail: y-axis width pinned to 52px so the lanes line up with the main chart month by month
+  const bars=(id,x,big)=>{if(charts[id])charts[id].destroy();
+    charts[id]=new Chart(document.getElementById(id),{type:'bar',
+      data:{labels:L,datasets:[{label:x.n,data:x.v,borderRadius:4,maxBarThickness:28,
+        backgroundColor:x.v.map((_,j)=>j===n-1?x.c:A('--c'+x.i,.35))}].concat(big?[{type:'line',label:'Avg',data:L.map(()=>avg),
+        borderColor:V('--text-3'),borderDash:[4,4],borderWidth:1,pointRadius:0}]:[])},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},tooltip:big?{filter:c=>c.datasetIndex===0,callbacks:{
+          label:c=>ser.map(s=>' '+s.n+': '+s.v[c.dataIndex].toLocaleString()),
+          footer:c=>'Top 3 total: '+ser.reduce((a,s)=>a+s.v[c[0].dataIndex],0).toLocaleString()+'  ·  avg '+Math.round(avg).toLocaleString()+' / month'}}:{}},
+        scales:{x:{display:big,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:isMobile()?6:12}},
+          y:{beginAtZero:true,afterFit:a=>{a.width=52},border:{display:false},grid:{display:big,color:V('--grid')},ticks:{display:big,precision:0,maxTicksLimit:4}}}}});};
+  bars('chTop3',f,true);others.forEach((x,k)=>bars('chTop3l'+k,x,false));
+}
+
 // ---------- main refresh ----------
 function refresh(){
   syncHeaderUI();
@@ -920,32 +990,7 @@ function refresh(){
   wipNote.style.color=wip===0?'var(--success)':wip>100?'var(--danger)':'var(--warn-text)';
   chip('k-wip-chip',false,wip,pPrev?pPrev.wip:null);
 
-  // ---- Top 3 problems ----
-  const top3rows=query("SELECT subcategory,SUM(weight) as total FROM complaints"+wd+" GROUP BY subcategory ORDER BY total DESC LIMIT 3");
-  const top3=top3rows.map(r=>r.subcategory);
-  const badgesEl=document.getElementById('top3badges');badgesEl.innerHTML='';
-  top3rows.forEach((r,i)=>{const d=document.createElement('div');d.className='badge b'+i;
-    d.innerHTML=`<span class="rank" style="--rk:var(--c${i})">${i+1}</span>${h(r.subcategory)} · <b>${r.total.toLocaleString()}</b>`;badgesEl.appendChild(d);});
-  // trend of those top3 across selected months (respecting non-month filters)
-  const wdTrend=buildWhere({defects:true,months:false});
-  if(selM.length===1){
-    const t3vals=top3.map(s=>{
-      const r=query("SELECT SUM(weight) as t FROM complaints"+wdTrend+" AND month='"+selM[0]+"' AND subcategory='"+esc(s)+"'")[0];
-      return r&&r.t?r.t:0;});
-    mkBar('chTop3',top3,t3vals,{colors:s=>grads(s,'--c'+s.dataIndex,.95,.5)});
-  } else {
-    if(top3.length){
-      const inList=top3.map(s=>"'"+esc(s)+"'").join(',');
-      const trendRows=query("SELECT month,subcategory,SUM(weight) as total FROM complaints"+wdTrend+
-        " AND subcategory IN ("+inList+") AND month IN ("+monthList()+") GROUP BY month,subcategory");
-      const tm={};trendRows.forEach(r=>{if(!tm[r.subcategory])tm[r.subcategory]={};tm[r.subcategory][r.month]=r.total;});
-      const t3data=top3.map((s,i)=>({label:s,borderColor:COLORS[i],backgroundColor:A('--c'+i,.2),
-        data:selM.map(m=>(tm[s]&&tm[s][m])||0)}));
-      mkLines('chTop3',selM.map(m=>MLABEL[m]),t3data);
-    } else {
-      mkLines('chTop3',selM.map(m=>MLABEL[m]),[{label:'No defects',data:selM.map(()=>0),borderColor:COLORS[0]}]);
-    }
-  }
+  drawTop3(selM,wd);
   // ---- Defects by category ----
   const catRows=query("SELECT category,SUM(weight) as total FROM complaints"+wd+" GROUP BY category");
   const catMap={};catRows.forEach(r=>catMap[r.category]=r.total);
