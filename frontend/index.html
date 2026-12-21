@@ -921,7 +921,7 @@ function drawTop3(selM,wd){
   const bars=(id,x,big)=>{if(charts[id])charts[id].destroy();
     charts[id]=new Chart(document.getElementById(id),{type:'bar',
       data:{labels:L,datasets:[{label:x.n,data:x.v,borderRadius:4,maxBarThickness:28,
-        backgroundColor:x.v.map((_,j)=>j===n-1?x.c:A('--c'+x.i,.35))}].concat(big?[{type:'line',label:'Avg',data:L.map(()=>avg),
+        backgroundColor:x.v.map((_,j)=>j===n-1?x.c:A('--c'+x.i,.8))}].concat(big?[{type:'line',label:'Avg',data:L.map(()=>avg),
         borderColor:V('--text-3'),borderDash:[4,4],borderWidth:1,pointRadius:0}]:[])},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
         plugins:{legend:{display:false},tooltip:big?{filter:c=>c.datasetIndex===0,callbacks:{
