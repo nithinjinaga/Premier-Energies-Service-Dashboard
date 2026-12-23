@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import api from '../api/chat.mjs';
+import api, { buildMessages } from '../api/chat.mjs';
 import ask from '../frontend/ask.js';
 
 const { checkSql, askCaption, renderRows } = ask;
@@ -131,4 +131,91 @@ test('renderRows shows percent signs and month names', () => {
   const h = String;
   assert.match(renderRows([{ closure_rate: 62.1 }], h), /62\.1%/);
   assert.match(renderRows([{ month: '2026-10', modules: 5 }, { month: '2026-11', modules: 6 }], h, { '2026-10': 'Oct-26' }), /Oct-26/);
+});
+
+// ---------- /api/chat ----------
+const MODEL = 'nvidia/nemotron-3.5-super-vl:free';
+async function call(body, { upstream, headers = { 'sec-fetch-site': 'same-origin' }, model = MODEL } = {}) {
+  const calls = [], realFetch = globalThis.fetch, realEnv = { ...process.env };
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  if (model === null) delete process.env.OPENROUTER_MODEL; else process.env.OPENROUTER_MODEL = model;
+  globalThis.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body), headers: init.headers }); return upstream(); };
+  try {
+    const r = await api.fetch(new Request('https://x.test/api/chat', {
+      method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }));
+    const text = await r.text();
+    return { status: r.status, text, json: JSON.parse(text), calls };
+  } finally { globalThis.fetch = realFetch; process.env = realEnv; }
+}
+const reply = content => () => Response.json({ choices: [{ message: { content } }] });
+const good = reply('{"sql":"SELECT 1","error":null}');
+
+test('chat rejects other sites and bad questions without calling the model', async () => {
+  const cases = [
+    [{ question: 'hi' }, { headers: {} }, 403, 'forbidden'],
+    [{ question: 'hi' }, { headers: { 'sec-fetch-site': 'cross-site' } }, 403, 'forbidden'],
+    ...['', '   ', 'x'.repeat(301), 42, null].map(question => [{ question }, {}, 400, 'bad_question']),
+    ['not json', {}, 400, 'bad_question'], ['null', {}, 400, 'bad_question'],
+  ];
+  for (const [body, opt, status, error] of cases) {
+    const r = await call(body, { upstream: good, ...opt });
+    assert.deepEqual([r.status, r.json, r.calls.length], [status, { error }, 0], JSON.stringify(body));
+  }
+});
+test('chat never calls a model that is not free', async () => {
+  for (const model of [null, '', 'nvidia/nemotron-3.5-super-vl', 'openrouter/auto']) {
+    const r = await call({ question: 'hi' }, { upstream: good, model });
+    assert.deepEqual([r.status, r.json, r.calls.length], [502, { error: 'upstream' }, 0]);
+  }
+});
+test('chat returns the SQL and sends the right request', async () => {
+  const r = await call({ question: '  How many closed? ' }, { upstream: good });
+  assert.deepEqual([r.status, r.json], [200, { sql: 'SELECT 1' }]);
+  const { url, body } = r.calls[0];
+  assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(body.model, MODEL);
+  assert.equal(body.models, undefined);
+  assert.equal(body.temperature, 0);
+  assert.equal(body.max_tokens, 2000);
+  assert.deepEqual(body.reasoning, { enabled: false });
+  assert.deepEqual(body.response_format, { type: 'json_object' });
+  assert.deepEqual(body.provider, { data_collection: 'deny' });
+  assert.equal(body.messages.at(-1).content, 'How many closed?');
+});
+test('chat accepts fenced JSON and refuses anything that is not SQL', async () => {
+  assert.deepEqual((await call({ question: 'q' }, { upstream: reply('```json\n{"sql":"SELECT 2"}\n```') })).json, { sql: 'SELECT 2' });
+  for (const c of ['Sure! Here is a poem.', '{"sql":null,"error":"cannot_answer"}', '{"sql":""}', '{"sql":5}', '', null]) {
+    const r = await call({ question: 'q' }, { upstream: reply(c) });
+    assert.deepEqual([r.status, r.json], [200, { error: 'cannot_answer' }], String(c));
+  }
+});
+test('chat maps upstream failures without leaking them', async () => {
+  const res = (status, text) => () => new Response(text, { status });
+  const cases = [
+    [res(429, 'slow down'), 429, 'busy'],
+    [res(429, 'Rate limit exceeded: free-models-per-day'), 429, 'daily_limit'],
+    [res(402, 'no credit'), 429, 'daily_limit'],
+    [res(500, 'sk-or-secret'), 502, 'upstream'],
+    [res(200, '<html>'), 502, 'upstream'],
+    [() => Response.json({ error: { code: 429, message: 'busy' } }), 429, 'busy'],
+    [() => { throw new DOMException('t', 'TimeoutError'); }, 504, 'timeout'],
+    [() => { throw new TypeError('fetch failed'); }, 502, 'upstream'],
+  ];
+  for (const [upstream, status, error] of cases) {
+    const r = await call({ question: 'q' }, { upstream });
+    assert.deepEqual([r.status, r.json], [status, { error }]);
+    assert.ok(!r.text.includes('secret'));
+  }
+});
+test('chat trims an oversized retry', async () => {
+  const r = await call({ question: 'q', retry: { sql: 'S'.repeat(5000), error: 'E'.repeat(5000) } }, { upstream: good });
+  const sent = JSON.stringify(r.calls[0].body.messages.slice(1));
+  assert.equal(sent.match(/S{10,}/)[0].length, 2000);
+  assert.equal(sent.match(/E{10,}/)[0].length, 300);
+});
+test('prompt carries the rules and no customer names', () => {
+  const p = buildMessages('q')[0].content;
+  for (const must of ['SUM(weight)', 'Latest month: 2026-11', 'JB Cold Soldering', 'P2 - PEPPL', 'cannot_answer']) assert.ok(p.includes(must), must);
+  for (const { c } of openData().prepare('SELECT DISTINCT complaint_by c FROM complaints').all())
+    assert.ok(!p.includes(c), c);
 });
