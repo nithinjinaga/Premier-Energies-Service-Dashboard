@@ -228,7 +228,7 @@ const ATTACKS = [
 let view;
 function runReal(sql) {
   if (!view) {
-    const cond = readFileSync(join(root, 'backend/build_dashboard.py'), 'utf8').match(/const DEFECT_COND="(.*?)";/)[1];
+    const cond = readFileSync(join(root, 'frontend/app.js'), 'utf8').match(/const DEFECT_COND="(.*?)";/)[1];
     view = openFull();
     view.exec(`CREATE TEMP VIEW defects AS SELECT * FROM complaints WHERE ${cond}`);
   }

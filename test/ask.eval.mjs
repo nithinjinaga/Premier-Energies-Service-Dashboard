@@ -13,7 +13,7 @@ const root = join(import.meta.dirname, '..');
 const file = join(mkdtempSync(join(tmpdir(), 'ask-')), 'full.db');
 writeFileSync(file, gunzipSync(readFileSync(join(root, 'frontend/full.db.gz'))));
 const db = new DatabaseSync(file);
-const cond = readFileSync(join(root, 'backend/build_dashboard.py'), 'utf8').match(/const DEFECT_COND="(.*?)";/)[1];
+const cond = readFileSync(join(root, 'frontend/app.js'), 'utf8').match(/const DEFECT_COND="(.*?)";/)[1];
 db.exec(`CREATE VIEW defects AS SELECT * FROM complaints WHERE ${cond}; PRAGMA query_only=ON`);
 const run = sql => db.prepare(sql).all().map(r => ({ ...r }));
 

@@ -232,21 +232,15 @@ const ASK_MSG = {
   load_failed: "Couldn't load the data. Check your connection and ask again.",
 };
 
-function initAsk({ SQL, defectCond, mlabel, h }) {
+function initAsk({ db, defectCond, mlabel, h }) {
   const panel = document.getElementById('ask-panel'), out = document.getElementById('ask-out');
   const form = document.getElementById('ask-form'), input = document.getElementById('ask-in'), send = document.getElementById('ask-send');
   const orbs = [...document.querySelectorAll('.ask-orb')];
   let opener = orbs[0];
 
   const ask = createAsker({
-    async loadDb() {
-      const r = await fetch('full.db.gz');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      let buf = new Uint8Array(await r.arrayBuffer());
-      if (buf[0] === 0x1f && buf[1] === 0x8b) // still gzipped (some hosts unpack it for us)
-        buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-      const db = new SQL.Database(buf);
-      db.run('CREATE VIEW defects AS SELECT * FROM complaints WHERE ' + defectCond);
+    async loadDb() { // the page's own copy of the data, locked to reading
+      db.run('CREATE TEMP VIEW IF NOT EXISTS defects AS SELECT * FROM complaints WHERE ' + defectCond);
       db.run('PRAGMA query_only=ON');
       if (db.exec('PRAGMA query_only')[0].values[0][0] !== 1) throw new Error('read-only mode unavailable');
       return db;
@@ -282,7 +276,7 @@ function initAsk({ SQL, defectCond, mlabel, h }) {
   }
   orbs.forEach(o => { o.onclick = () => { opener = o; toggle(panel.hidden); }; });
   document.getElementById('ask-close').onclick = () => toggle(false);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) toggle(false); });
 
   function setWaiting(on) {
     waiting = on;
