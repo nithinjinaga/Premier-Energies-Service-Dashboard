@@ -620,13 +620,15 @@ tbody tr:hover td{background:var(--row-tint)}
 .ask-dots i:nth-child(3){animation-delay:.3s}
 @keyframes ask-dot{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
 .ask-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ask-big{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.ask-big{overflow-wrap:anywhere}
+.ask-big+.ask-lbl{margin-left:.3em}
+.ask-big,.ask-big+.ask-lbl{display:inline;font-size:var(--fs-body);font-weight:400;color:var(--text-1)}
 .ask-lbl,.ask-cap,.ask-note{font-size:var(--fs-small);color:var(--text-2)}
 .ask-cap{margin-top:var(--s-2)}
 .ask-list{list-style:none}
 .ask-list li,.ask-pairs div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s-1) var(--s-3);padding:var(--s-2) 0;border-bottom:var(--bw) solid var(--primary-100)}
 .ask-list li span,.ask-pairs dt{flex:1 1 40%;min-width:40%}
-.ask-list b,.ask-pairs dd{max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
+.ask-list b,.ask-pairs dd{max-width:100%;font-weight:400;font-variant-numeric:tabular-nums}
 .ask-list small{font-weight:400;color:var(--text-2)}
 .ask-form{display:flex;align-items:center;flex:none;margin:var(--s-1) var(--s-3) 0;padding:3px;background:var(--bg-surface);border:var(--bw) solid var(--border-strong);border-radius:var(--r-pill);transition:border-color .15s,box-shadow .15s}
 .ask-form:has(input:focus){border-color:var(--primary);box-shadow:var(--focus-ring)}
