@@ -17,6 +17,8 @@ TO ADD A NEW MONTH:
 INSTALL REQUIREMENT:
 pip install openpyxl
 """
+import gzip
+import json
 import os
 import sqlite3
 from datetime import datetime
@@ -331,6 +333,14 @@ HIER = {
 }
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Same customer typed two ways in Excel -> one name
+CUSTOMER_MAP = {
+    "Ntpc": "NTPC",
+    "SEMBCORP": "Sembcorp",
+    "TRUE SUN TRADING COMPANY": "True Sun Trading Company",
+    "Madhav Infra Projects Ltd.": "Madhav Infra Projects Ltd",
+}
+
 PLANT_MAP = {"P4": "P4 - PEIPL", "P2": "P2 - PEPPL", "P5": "P5 - PEGPL", "P1": "P1 - PEL"}
 
 STATE_MAP = {
@@ -361,6 +371,11 @@ def date_month(d):
     if isinstance(d, datetime): return d.strftime("%Y-%m")
     try: return datetime.strptime(str(d).split(" ")[0], "%Y-%m-%d").strftime("%Y-%m")
     except (ValueError, TypeError): return None
+
+def iso_date(v):
+    if isinstance(v, datetime): return v.strftime("%Y-%m-%d")
+    try: return datetime.strptime(clean(v).split(" ")[0], "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError: return ""
 
 def read_tat(val):
     if val is None:
@@ -396,12 +411,16 @@ def collect(ws, cm, month_of, min_len):
         else:
             category, subcat = mapped
 
+        def cell(name):
+            return v[cm[name]] if len(v) > cm[name] else None
+
+        customer = clean(v[cm["complaint_by"]])
         cust_type = clean(v[cm["customer_type"]])
         plant = clean(v[cm["plant"]])
         rec = {
             "month":         month,
             "serial":        serial,
-            "complaint_by":  clean(v[cm["complaint_by"]]) or "Unknown",
+            "complaint_by":  CUSTOMER_MAP.get(customer, customer) or "Unknown",
             "customer_type": {"Pump": "Solar Pump"}.get(cust_type, cust_type) or "Unknown",
             "project":       clean(v[cm["project"]]) or "Unknown",
             "state":         norm_state(v[cm["state"]]),
@@ -414,6 +433,16 @@ def collect(ws, cm, month_of, min_len):
             "resolution":    clean(v[cm["resolution"]]),
             "settle_days":   read_tat(v[cm["settle_days"]] if len(v) > cm["settle_days"] else None),
             "weight":        1,
+            # below: full.db only
+            "evaluation_raw":   raw_eval,
+            "reported_problem": clean(cell("reported_problem")),
+            "action":           clean(cell("action")),
+            "wp":               clean(cell("wp")),
+            "make_year":        clean(cell("make_year")),
+            "make_month":       clean(cell("make_month")),
+            "location":         clean(cell("location")),
+            "received_date":    iso_date(cell("received_date")),
+            "settle_date":      iso_date(cell("settle_date")),
         }
 
         # Collapse large blank-serial No-Issue blocks into single aggregate rows
@@ -498,26 +527,45 @@ for m in sorted(mc):
 
 COLS = ["month","serial","complaint_by","customer_type","project","state","status",
         "plant","category","subcategory","settle_days","weight","is_aggregate","complaint_no","resolution"]
+FULL_COLS = COLS + ["module_type","evaluation_raw","reported_problem","action","wp",
+                    "make_year","make_month","location","received_date","settle_date"]
+COL_TYPES = {"month": "TEXT NOT NULL", "settle_days": "REAL", "weight": "REAL NOT NULL DEFAULT 1",
+             "is_aggregate": "INTEGER NOT NULL DEFAULT 0"}
+
+def write_db(path, cols):
+    tmp_path = path + ".tmp"  # build aside so a crash never leaves the live db deleted
+    if os.path.exists(tmp_path):
+        os.remove(tmp_path)
+    conn = sqlite3.connect(tmp_path)
+    conn.execute(f"CREATE TABLE complaints ({', '.join(c + ' ' + COL_TYPES.get(c, 'TEXT') for c in cols)})")
+    conn.executemany(
+        f"INSERT INTO complaints ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)})",
+        [tuple(int(r[c]) if c == "is_aggregate" else r.get(c) for c in cols) for r in rows]
+    )
+    conn.commit()
+    conn.close()
+    os.replace(tmp_path, path)
+
 db_path = os.path.join(FRONTEND_DIR, "data.db")
-tmp_path = db_path + ".tmp"  # build aside so a crash never leaves the live db deleted
-if os.path.exists(tmp_path):
-    os.remove(tmp_path)
-conn = sqlite3.connect(tmp_path)
-cur = conn.cursor()
-cur.execute("""CREATE TABLE complaints (
-    month TEXT NOT NULL, serial TEXT, complaint_by TEXT,
-    customer_type TEXT, project TEXT, state TEXT, status TEXT,
-    plant TEXT, category TEXT, subcategory TEXT,
-    settle_days REAL, weight REAL NOT NULL DEFAULT 1,
-    is_aggregate INTEGER NOT NULL DEFAULT 0,
-    complaint_no TEXT, resolution TEXT
-)""")
-cur.executemany(
-    f"INSERT INTO complaints ({','.join(COLS)}) VALUES ({','.join('?' for _ in COLS)})",
-    [tuple(int(r[c]) if c == "is_aggregate" else r.get(c) for c in COLS) for r in rows]
-)
-conn.commit()
-conn.close()
-os.replace(tmp_path, db_path)
+write_db(db_path, COLS)
+
+# full.db.gz: every field, loaded by the question panel only when it is opened
+full_path = os.path.join(FRONTEND_DIR, "full.db")
+write_db(full_path, FULL_COLS)
+with open(full_path, "rb") as f:
+    packed = gzip.compress(f.read(), 9, mtime=0)  # mtime=0: same data -> same file
+with open(full_path + ".gz.tmp", "wb") as f:
+    f.write(packed)
+os.replace(full_path + ".gz.tmp", full_path + ".gz")
+os.remove(full_path)
+
+# Allowed values for /api/chat. Never add customer or project names: they would leave the browser.
+values = {c: sorted({str(r[c]) for r in rows if r[c]})
+          for c in ("plant","category","subcategory","status","resolution","customer_type","state","module_type")}
+values["months"] = sorted({r["month"] for r in rows})
+values_path = os.path.join(BASE_DIR, "..", "api", "_values.json")
+with open(values_path, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(values, f, indent=1, ensure_ascii=False)
+
 db_size = os.path.getsize(db_path) / (1024 * 1024)
-print(f"Wrote data.db ({db_size:.1f} MB) — now run build_dashboard.py")
+print(f"Wrote data.db ({db_size:.1f} MB) and full.db.gz ({len(packed) / (1024 * 1024):.2f} MB) — now run build_dashboard.py")

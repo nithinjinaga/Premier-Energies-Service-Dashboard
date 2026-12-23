@@ -30,6 +30,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add frontend/data.db frontend/index.html
+          git add frontend/data.db frontend/full.db.gz frontend/index.html api/_values.json
           git diff --cached --quiet || git commit -m "Auto-update dashboard from Excel files"
           git push
