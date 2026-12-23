@@ -28,10 +28,10 @@ with open(os.path.join(BASE_DIR, "hero_b64.txt"), encoding="utf-8") as f:
 with open(os.path.join(BASE_DIR, "header_b64.txt"), encoding="utf-8") as f:
     header_b64 = f.read().strip()
 
-# ball of blue and white smoke, used by the rail button, the phone button and the panel header
+# holographic ball of blue and white smoke, used by the rail button, the phone button and the panel header
 ORB = ('<span class="ask-x" aria-hidden="true"><span class="ask-shadow"></span><span class="ask-y"><span class="ask-ball">'
        '<span class="ask-smoke"><span class="ask-puff ask-p1"></span><span class="ask-puff ask-p2"></span></span>'
-       '</span></span></span>')
+       '<span class="ask-rim"></span></span></span></span>')
 
 HTML = r"""<!DOCTYPE html>
 <html lang="en">
@@ -419,7 +419,7 @@ tbody tr:hover td{background:var(--row-tint)}
 .tbl-btn svg{width:var(--s-4);height:var(--s-4);stroke:currentColor;fill:none;stroke-width:var(--bw-2);stroke-linecap:round;stroke-linejoin:round}
 /* motion + accessibility gates */
 @media (prefers-reduced-motion:reduce){
-  *{transition:none!important;animation:none!important}
+  *,*::before,*::after{transition:none!important;animation:none!important}
   html{scroll-behavior:auto}
 }
 @media (prefers-reduced-transparency:reduce){
@@ -507,7 +507,11 @@ tbody tr:hover td{background:var(--row-tint)}
 .ask-orb .ask-x{margin-top:var(--ask-hop)}
 .ask-y{display:block;position:absolute;inset:0;transform-origin:50% 100%}
 .ask-shadow{position:absolute;left:8px;right:8px;bottom:-6px;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,45,130,.42),rgba(20,45,130,.16) 55%,transparent)}
-.ask-ball{display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;border-radius:50%;background:linear-gradient(#e9f6ff 0,#a5d6ff 34%,#3f97ff 68%,#0b6bff 100%);box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 14%,transparent),0 0 18px color-mix(in srgb,var(--primary) 30%,transparent)}
+.ask-y::before{content:"";position:absolute;inset:-13px;border-radius:50%;background:radial-gradient(closest-side,rgba(60,150,255,.6) 62%,rgba(90,190,255,.22) 82%,transparent)}
+.ask-ball{display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;border-radius:50%;background:radial-gradient(circle,#c4e9ff 0,#62b4ff 45%,#1f74ff 78%,#0a4fe6 100%)}
+.ask-ball::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.85),rgba(190,235,255,.35) 30%,transparent 56%);opacity:.7}
+.ask-rim{position:absolute;z-index:1;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(225,248,255,.9),inset 0 0 9px rgba(130,222,255,.95)}
+.ask-rim::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0,#fff 14%,transparent 30%,rgba(120,235,255,.9) 50%,transparent 64%,rgba(255,255,255,.8) 84%,transparent);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 96%);mask:radial-gradient(closest-side,transparent 76%,#000 96%)}
 .ask-smoke{position:absolute;inset:0}
 .ask-puff{position:absolute;left:-28px;top:-28px;width:224px;height:224px}
 .ask-p1{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03571' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.49 0 0 0 0 1.0 3 0 0 0 -1.35'/%3E%3C/filter%3E%3Crect width='112' height='112' filter='url(%23f)'/%3E%3C/svg%3E")}
@@ -516,6 +520,9 @@ tbody tr:hover td{background:var(--row-tint)}
 .ask-orb .ask-y{animation:ask-hop calc(var(--ask-lap) / 2) infinite}
 .ask-orb .ask-shadow{animation:ask-shadow calc(var(--ask-lap) / 2) infinite}
 .ask-orb .ask-smoke{animation:ask-flow-turn 48s linear infinite}
+.ask-orb .ask-rim::before{animation:ask-flow-turn 7s linear infinite}
+.ask-orb .ask-ball::after{animation:ask-flow-core 4.5s ease-in-out infinite}
+.ask-orb .ask-y::before{animation:ask-flow-halo 4.5s ease-in-out infinite}
 .ask-orb .ask-p1{animation:ask-flow 26s linear infinite reverse}
 .ask-orb .ask-p2{animation:ask-flow 17s linear infinite}
 .ask-orb:is(:hover,:focus-visible,[aria-expanded=true]) :is(.ask-x,.ask-y,.ask-shadow){animation-play-state:paused}
@@ -550,6 +557,8 @@ tbody tr:hover td{background:var(--row-tint)}
 }
 /* names starting ask-flow are sped up from ask.js while an answer is on its way */
 @keyframes ask-flow{to{transform:translate(-50%,-50%)}}
+@keyframes ask-flow-core{0%,100%{transform:scale(.85);opacity:.45}50%{transform:scale(1.1);opacity:.85}}
+@keyframes ask-flow-halo{0%,100%{transform:scale(.93);opacity:.55}50%{transform:scale(1.04);opacity:1}}
 @keyframes ask-flow-turn{to{transform:rotate(360deg)}}
 @keyframes ask-bob{50%{transform:translateY(-3px)}}
 @media (max-height:600px){.ask-orb{--ask-hop:0px;gap:var(--s-2);padding:3px 0 0}}
@@ -617,6 +626,7 @@ tbody tr:hover td{background:var(--row-tint)}
   .ask-panel{background:var(--bg-surface);backdrop-filter:none;-webkit-backdrop-filter:none}
   .ask-panel,.ask-form,.ask-a,.ask-ex{border-color:var(--text-2)}
   .ask-ball{box-shadow:0 0 0 2px var(--primary-600)}
+  .ask-y::before{display:none}
   .ask-form button:disabled{color:var(--primary-600)}
 }
 @media print{.ask-orb,.ask-panel{display:none}}
