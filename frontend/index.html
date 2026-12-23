@@ -463,38 +463,161 @@ tbody tr:hover td{background:var(--row-tint)}
   .topbar-end{flex-wrap:wrap;gap:var(--s-2)}
 }
 /* ---------- ask the data: orb + panel ---------- */
-.ask-orb{display:flex;flex-direction:column;align-items:center;gap:var(--s-2);margin:auto auto 0;padding:var(--s-2);background:none;border:0;border-radius:var(--r-lg);color:var(--text-2);font-size:var(--fs-nav);font-weight:600;cursor:pointer}
+/* Orb: .ask-x travels, .ask-y hops, .ask-slosh tilts the liquid, waves and currents flow inside .ask-ball.
+   The button itself never moves. Everything animated is a transform or opacity. Wave colours sit around --primary. */
+:root{--ask-d:56px;--ask-hop:14px;--ask-lap:18s}
+.ask-orb{display:flex;flex-direction:column;align-items:center;gap:var(--s-3);margin:auto var(--s-3) var(--s-1);padding:var(--s-2) 0;background:none;border:0;border-radius:var(--r-lg);color:var(--text-2);font-size:var(--fs-nav);font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ask-orb:hover{color:var(--primary)}
-.ask-ball{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0,rgba(255,255,255,.55) 9%,transparent 30%),radial-gradient(circle at 68% 78%,color-mix(in srgb,var(--primary) 35%,#7fe3ff) 0,transparent 48%),radial-gradient(circle at 45% 42%,color-mix(in srgb,var(--primary) 60%,#fff) 0,var(--primary) 52%,color-mix(in srgb,var(--primary) 62%,#000) 100%);box-shadow:0 0 18px color-mix(in srgb,var(--primary) 55%,transparent),0 6px 16px color-mix(in srgb,var(--primary) 30%,transparent),inset 0 -5px 10px rgba(0,0,0,.22);animation:ask-breathe 4s ease-in-out infinite}
-.ask-orb.busy .ask-ball{animation-duration:1s}
-@keyframes ask-breathe{50%{transform:scale(1.07);filter:brightness(1.12)}}
+.ask-x{display:block;position:relative;flex:none;width:var(--ask-d);height:var(--ask-d);pointer-events:none}
+.ask-orb .ask-x{margin-top:var(--ask-hop)}
+.ask-y{display:block;position:absolute;inset:0;transform-origin:50% 100%}
+.ask-shadow{position:absolute;left:8px;right:8px;bottom:-6px;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,45,130,.42),rgba(20,45,130,.16) 55%,transparent)}
+.ask-ball{display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;border-radius:50%;background:radial-gradient(circle at 50% 30%,#f6fcff 0,#d3ecff 48%,#8dbdff 100%);box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 26%,transparent),0 0 18px color-mix(in srgb,var(--primary) 38%,transparent)}
+.ask-slosh{position:absolute;inset:0;transform-origin:50% 45%}
+.ask-wave{position:absolute;height:72px;background-size:100% 100%}
+.ask-w1{top:14px;left:-84px;width:336px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 336 72' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23a9efff'/%3E%3Cstop offset='.62' stop-color='%234aa8ff'/%3E%3C/linearGradient%3E%3Cpath d='M0 5 Q21 -4 42 5 T84 5 T126 5 T168 5 T210 5 T252 5 T294 5 T336 5V72H0Z' fill='url(%23g)' fill-opacity='0.8'/%3E%3C/svg%3E")}
+.ask-w2{top:18px;left:-56px;width:224px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 224 72' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%2346c8ff'/%3E%3Cstop offset='.62' stop-color='%232861ff'/%3E%3C/linearGradient%3E%3Cpath d='M0 4 Q14 -3 28 4 T56 4 T84 4 T112 4 T140 4 T168 4 T196 4 T224 4V72H0Z' fill='url(%23g)' fill-opacity='0.8'/%3E%3Cpath d='M0 4 Q14 -3 28 4 T56 4 T84 4 T112 4 T140 4 T168 4 T196 4 T224 4' fill='none' stroke='white' stroke-opacity='0.5' stroke-width='1.2'/%3E%3C/svg%3E")}
+.ask-w3{top:24px;left:-70px;width:280px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 72' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%233f8dff'/%3E%3Cstop offset='.62' stop-color='%231a3fd0'/%3E%3C/linearGradient%3E%3Cpath d='M0 3.5 Q17.5 -2.5 35 3.5 T70 3.5 T105 3.5 T140 3.5 T175 3.5 T210 3.5 T245 3.5 T280 3.5V72H0Z' fill='url(%23g)' fill-opacity='0.82'/%3E%3Cpath d='M0 3.5 Q17.5 -2.5 35 3.5 T70 3.5 T105 3.5 T140 3.5 T175 3.5 T210 3.5 T245 3.5 T280 3.5' fill='none' stroke='white' stroke-opacity='0.7' stroke-width='1.2'/%3E%3C/svg%3E")}
+.ask-cur{position:absolute;left:6px;top:17px;width:44px;height:44px;transform:scaleY(.62);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke-linecap='round'%3E%3Cpath d='M6 24C7 11 21 5 31 12s6 20-5 20-13-11-5-13' stroke='%23a8f0ff' stroke-opacity='.75' stroke-width='2.4'/%3E%3Cpath d='M38 21c0 12-13 19-24 13' stroke='%237fd8ff' stroke-opacity='.6' stroke-width='3.4'/%3E%3Cpath d='M13 9c5-4 12-5 18-2' stroke='white' stroke-opacity='.45' stroke-width='1.4'/%3E%3C/svg%3E")}
+.ask-glow{position:absolute;left:10px;top:24px;width:36px;height:36px;transform:scaleY(.7);border-radius:50%;background:radial-gradient(circle at 26% 40%,rgba(120,240,255,.8),transparent 42%),radial-gradient(circle at 76% 62%,rgba(150,170,255,.65),transparent 40%)}
+.ask-bub{position:absolute;left:21px;top:46px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.85);opacity:0}
+.ask-bub+.ask-bub{left:34px;width:2px;height:2px}
+.ask-glass{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 42%,transparent 56%,rgba(9,28,120,.34) 100%),radial-gradient(ellipse at 66% 92%,rgba(150,235,255,.7),transparent 34%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),inset 0 2px 5px rgba(255,255,255,.85),inset 0 -5px 9px rgba(9,28,120,.3)}
+.ask-glass::before{content:"";position:absolute;left:9px;top:5px;width:23px;height:13px;border-radius:50%;transform:rotate(-28deg);background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.12))}
+.ask-glass::after{content:"";position:absolute;right:9px;bottom:12px;width:4px;height:7px;border-radius:50%;transform:rotate(36deg);background:rgba(255,255,255,.6)}
+.ask-orb .ask-x{animation:ask-travel var(--ask-lap) infinite}
+.ask-orb .ask-slosh{animation:ask-slosh var(--ask-lap) ease-in-out infinite}
+.ask-orb .ask-y{animation:ask-hop calc(var(--ask-lap) / 2) infinite}
+.ask-orb .ask-shadow{animation:ask-shadow calc(var(--ask-lap) / 2) infinite}
+.ask-orb .ask-w1{animation:ask-flow 11s linear infinite reverse}
+.ask-orb .ask-w2{animation:ask-flow 6.5s linear infinite}
+.ask-orb .ask-w3{animation:ask-flow 8.5s linear infinite reverse}
+.ask-orb .ask-cur{animation:ask-flow-cur 13s linear infinite}
+.ask-orb .ask-glow{animation:ask-flow-glow 9s linear infinite reverse}
+.ask-orb .ask-bub{animation:ask-flow-bub 5s ease-in infinite}
+.ask-orb .ask-bub+.ask-bub{animation-duration:7s;animation-delay:2.2s}
+.ask-orb:is(:hover,:focus-visible,[aria-expanded=true]) :is(.ask-x,.ask-y,.ask-shadow,.ask-slosh){animation-play-state:paused}
+@keyframes ask-travel{
+  0%,4%{transform:translateX(-56px);animation-timing-function:cubic-bezier(.4,.1,.5,1)}
+  26%,54%{transform:translateX(56px);animation-timing-function:cubic-bezier(.4,.1,.5,1)}
+  76%,100%{transform:translateX(-56px)}
+}
+/* one crossing: three hops, each lower than the last, then a long rest. Rise and fall follow gravity curves */
+@keyframes ask-hop{
+  0%,5%{transform:none}
+  7%{transform:translateY(0) scale(1.05,.95)}
+  8.5%{transform:translateY(0) scale(1);animation-timing-function:cubic-bezier(.33,.67,.67,1)}
+  16%{transform:translateY(calc(var(--ask-hop) * -1)) scale(.985,1.015);animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  24%{transform:translateY(0) scale(1)}
+  25.4%{transform:translateY(0) scale(1.08,.92)}
+  27%{transform:translateY(0) scale(1);animation-timing-function:cubic-bezier(.33,.67,.67,1)}
+  33%{transform:translateY(calc(var(--ask-hop) * -.57)) scale(.99,1.01);animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  39%{transform:translateY(0) scale(1)}
+  40.2%{transform:translateY(0) scale(1.05,.95)}
+  41.5%{transform:translateY(0) scale(1);animation-timing-function:cubic-bezier(.33,.67,.67,1)}
+  45.5%{transform:translateY(calc(var(--ask-hop) * -.21)) scale(1);animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  49.5%{transform:translateY(0) scale(1)}
+  50.6%{transform:translateY(0) scale(1.025,.975)}
+  52.5%,100%{transform:none}
+}
+@keyframes ask-shadow{
+  0%,8.5%,24%,27%,39%,41.5%,49.5%,100%{transform:none;opacity:1}
+  16%{transform:scale(.66);opacity:.42}
+  33%{transform:scale(.79);opacity:.62}
+  45.5%{transform:scale(.92);opacity:.86}
+}
+/* liquid piles up behind the ball as it sets off, then swings forward and settles after it stops */
+@keyframes ask-slosh{
+  0%,4%{transform:none}
+  9%{transform:translateX(-2px) rotate(11deg)}
+  14%{transform:translateX(-1px) rotate(5deg)}
+  19%{transform:translateX(-1px) rotate(7deg)}
+  26%{transform:translateX(2px) rotate(-9deg)}
+  30.5%{transform:translateX(-1px) rotate(5.5deg)}
+  35%{transform:rotate(-3deg)}
+  39%{transform:rotate(1.2deg)}
+  43%,54%{transform:none}
+  59%{transform:translateX(2px) rotate(-11deg)}
+  64%{transform:translateX(1px) rotate(-5deg)}
+  69%{transform:translateX(1px) rotate(-7deg)}
+  76%{transform:translateX(-2px) rotate(9deg)}
+  80.5%{transform:translateX(1px) rotate(-5.5deg)}
+  85%{transform:rotate(3deg)}
+  89%{transform:rotate(-1.2deg)}
+  93%,100%{transform:none}
+}
+/* names starting ask-flow are sped up from ask.js while an answer is on its way */
+@keyframes ask-flow{to{transform:translateX(-25%)}}
+@keyframes ask-flow-cur{from{transform:scaleY(.62) rotate(0)}to{transform:scaleY(.62) rotate(360deg)}}
+@keyframes ask-flow-glow{from{transform:scaleY(.7) rotate(0)}to{transform:scaleY(.7) rotate(360deg)}}
+@keyframes ask-flow-bub{0%{transform:none;opacity:0}20%{opacity:.9}75%{opacity:.7}100%{transform:translate(3px,-24px);opacity:0}}
+@keyframes ask-bob{50%{transform:translateY(-3px)}}
+@keyframes ask-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@media (max-height:600px){.ask-orb{--ask-hop:0px;gap:var(--s-2);padding:3px 0 0}}
 .ask-fab{display:none}
-.ask-panel{position:fixed;z-index:60;left:calc(var(--edge) + var(--rail-w) + var(--s-3));bottom:var(--edge);width:360px;max-height:min(560px,calc(100vh - var(--s-8)));display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);background:var(--bg-surface);color:var(--text-1);border:var(--bw) solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-3)}
-.ask-panel[hidden]{display:none}
-.ask-head{display:flex;align-items:center;justify-content:space-between}
-.ask-head h2{font-size:var(--fs-h2);font-weight:600}
-.ask-head button{width:var(--s-8);height:var(--s-8);border:0;background:none;color:var(--text-2);font-size:var(--fs-h1);line-height:1;border-radius:var(--r-md);cursor:pointer}
-#ask-out{overflow:auto;min-height:0}
-.ask-ex{display:block;width:100%;margin-top:var(--s-2);padding:var(--s-2) var(--s-3);text-align:left;background:var(--primary-50);color:var(--primary-600);border:0;border-radius:var(--r-md);font-size:var(--fs-small);font-weight:500;cursor:pointer}
-.ask-q{font-weight:600;margin-bottom:var(--s-2);overflow-wrap:anywhere}
-.ask-msg,.ask-hint{color:var(--text-2)}
-.ask-big{font-size:var(--fs-display);font-weight:800;letter-spacing:-.03em;line-height:1.2;overflow-wrap:anywhere}
-.ask-lbl,.ask-cap,.ask-note{font-size:var(--fs-small);color:var(--text-3)}
-.ask-cap{margin-top:var(--s-3)}
+
+.ask-panel{position:fixed;z-index:60;left:calc(var(--edge) + var(--rail-w) + var(--s-3));bottom:var(--edge);width:384px;max-height:min(620px,calc(100vh - var(--s-8)));display:flex;flex-direction:column;overflow:hidden;background:color-mix(in srgb,var(--bg-surface) 90%,transparent);backdrop-filter:blur(var(--blur-lg)) saturate(180%);-webkit-backdrop-filter:blur(var(--blur-lg)) saturate(180%);color:var(--text-1);border:var(--bw) solid var(--border-strong);border-radius:var(--r-xl);box-shadow:var(--shadow-3);transform-origin:0 100%;transition:opacity .2s ease-out,transform .24s cubic-bezier(.2,.8,.3,1),display .24s allow-discrete}
+@starting-style{.ask-panel{opacity:0;transform:translateY(10px) scale(.97)}}
+.ask-panel[hidden]{display:none;opacity:0;transform:translateY(6px) scale(.98);pointer-events:none;transition-duration:.14s}
+.ask-head{display:flex;align-items:center;gap:var(--s-3);flex:none;padding:var(--s-3) var(--s-3) var(--s-3) var(--s-4);border-bottom:var(--bw) solid var(--border)}
+.ask-mini{flex:none;width:calc(var(--ask-d) / 2);height:calc(var(--ask-d) / 2)}
+.ask-mini .ask-x{transform:scale(.5);transform-origin:0 0}
+.ask-mini .ask-shadow{display:none}
+.ask-head h2{flex:1;font-size:var(--fs-h2);font-weight:600;letter-spacing:-.01em}
+.ask-head button{display:grid;place-items:center;flex:none;width:36px;height:36px;border:0;background:none;color:var(--text-2);border-radius:50%;cursor:pointer;transition:background .15s,color .15s}
+.ask-head button:hover{background:var(--chip-bg);color:var(--text-1)}
+#ask-out{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--s-4);scrollbar-width:thin}
+#ask-out:focus-visible{box-shadow:inset var(--focus-ring)}
+.ask-hint{margin-bottom:var(--s-3);color:var(--text-2)}
+.ask-ex{display:block;width:fit-content;max-width:100%;min-height:36px;margin-top:var(--s-2);padding:var(--s-2) var(--s-4);text-align:left;background:var(--primary-50);color:var(--primary-600);border:var(--bw) solid var(--primary-100);border-radius:18px;font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.ask-ex:hover{background:var(--primary-100);border-color:var(--primary)}
+.ask-turn{display:flex;flex-direction:column;gap:var(--s-2);animation:ask-in .22s ease-out}
+.ask-turn+.ask-turn{margin-top:var(--s-5)}
+@keyframes ask-in{from{opacity:0;transform:translateY(6px)}}
+.ask-q,.ask-a{padding:10px 14px;overflow-wrap:anywhere}
+.ask-q{align-self:flex-end;max-width:85%;background:var(--primary);color:#fff;border-radius:18px 18px 5px 18px}
+.ask-a{align-self:flex-start;max-width:94%;background:var(--primary-50);border:var(--bw) solid var(--primary-100);border-radius:18px 18px 18px 5px}
+.ask-a:has(.ask-list,.ask-pairs){width:94%}
+.ask-dots{display:flex;gap:5px;padding:6px 2px}
+.ask-dots i{width:7px;height:7px;border-radius:50%;background:var(--primary);opacity:.45;animation:ask-dot 1.2s ease-in-out infinite}
+.ask-dots i:nth-child(2){animation-delay:.15s}
+.ask-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ask-dot{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
+.ask-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask-big{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.ask-lbl,.ask-cap,.ask-note{font-size:var(--fs-small);color:var(--text-2)}
+.ask-cap{margin-top:var(--s-2)}
 .ask-list{list-style:none}
-.ask-list li,.ask-pairs div{display:flex;justify-content:space-between;gap:var(--s-3);padding:var(--s-2) 0;border-bottom:var(--bw) solid var(--border)}
-.ask-list li span,.ask-pairs dt{flex:1;overflow-wrap:anywhere}
-.ask-list b,.ask-pairs dd{font-weight:600;font-variant-numeric:tabular-nums}
-.ask-list small{font-weight:400;color:var(--text-3)}
-.ask-form{display:flex;gap:var(--s-2)}
-.ask-form input{flex:1;min-width:0;height:var(--h-ctl);padding:0 var(--s-3);background:var(--bg-surface);color:var(--text-1);border:var(--bw) solid var(--border-strong);border-radius:var(--r-md);font-size:var(--fs-body)}
-.ask-form button{height:var(--h-ctl);padding:0 var(--s-4);border:0;border-radius:var(--r-md);background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
-.ask-form button:disabled{opacity:.5;cursor:default}
+.ask-list li,.ask-pairs div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s-1) var(--s-3);padding:var(--s-2) 0;border-bottom:var(--bw) solid var(--primary-100)}
+.ask-list li span,.ask-pairs dt{flex:1 1 40%;min-width:40%}
+.ask-list b,.ask-pairs dd{max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
+.ask-list small{font-weight:400;color:var(--text-2)}
+.ask-form{display:flex;align-items:center;flex:none;margin:var(--s-1) var(--s-3) 0;padding:3px;background:var(--bg-surface);border:var(--bw) solid var(--border-strong);border-radius:var(--r-pill);transition:border-color .15s,box-shadow .15s}
+.ask-form:has(input:focus){border-color:var(--primary);box-shadow:var(--focus-ring)}
+.ask-form input{flex:1;min-width:0;height:40px;padding:0 var(--s-2) 0 14px;background:none;color:var(--text-1);border:0;outline:0;box-shadow:none;font-size:var(--fs-body)}
+.ask-form button{display:grid;place-items:center;flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--primary);color:#fff;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.ask-form button svg{margin-left:2px}
+.ask-form button:hover{background:var(--primary-600)}
+.ask-form button:active{transform:scale(.93)}
+.ask-form button:disabled{background:var(--primary-100);color:var(--primary-bar);cursor:default;transform:none}
+.ask-note{flex:none;padding:var(--s-2) var(--s-4) var(--s-3);text-align:center}
 @media (max-width:48em){
-  .ask-fab{display:flex;position:fixed;z-index:59;right:var(--edge);bottom:var(--edge);margin:0;padding:0;border-radius:50%}
-  .ask-panel{left:var(--edge);right:var(--edge);bottom:calc(var(--edge) + 52px + var(--s-4));width:auto;max-height:70vh}
+  .ask-fab{display:block;position:fixed;z-index:59;right:var(--edge);bottom:var(--edge);margin:0;padding:0;border-radius:50%}
+  .ask-fab .ask-x{margin:0;animation:none}
+  .ask-fab .ask-shadow{animation:none}
+  .ask-fab .ask-y{animation:ask-bob 5s ease-in-out infinite}
+  .ask-fab .ask-slosh{animation:ask-sway 7s ease-in-out infinite}
+  .ask-panel{left:var(--edge);right:var(--edge);bottom:calc(var(--edge) + var(--ask-d) + var(--s-4));width:auto;max-height:min(70vh,calc(100vh - var(--ask-d) - 48px));transform-origin:100% 100%}
+  .ask-head button,.ask-form button{width:var(--h-touch);height:var(--h-touch)}
   .ask-form input{font-size:16px;height:var(--h-touch)}
-  .ask-form button{height:var(--h-touch)}
+  .ask-ex{min-height:var(--h-touch);border-radius:22px}
+}
+@media (prefers-reduced-transparency:reduce){.ask-panel{background:var(--bg-surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media (prefers-contrast:more){
+  .ask-panel{background:var(--bg-surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .ask-panel,.ask-form,.ask-a,.ask-ex{border-color:var(--text-2)}
+  .ask-ball{box-shadow:0 0 0 2px var(--primary-600)}
+  .ask-form button:disabled{color:var(--primary-600)}
 }
 @media print{.ask-orb,.ask-panel{display:none}}
 </style>
@@ -515,24 +638,26 @@ tbody tr:hover td{background:var(--row-tint)}
     <a class="rl" href="#sec-trend"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>Volume &amp; Trend</a>
     <a class="rl" href="#sec-records"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 20V10"/></svg>Records</a>
   </nav>
-  <button type="button" class="ask-orb" aria-expanded="false" aria-controls="ask-panel"><span class="ask-ball" aria-hidden="true"></span>Ask data</button>
+  <button type="button" class="ask-orb" aria-expanded="false" aria-controls="ask-panel"><span class="ask-x" aria-hidden="true"><span class="ask-shadow"></span><span class="ask-y"><span class="ask-ball"><span class="ask-slosh"><span class="ask-wave ask-w1"></span><span class="ask-wave ask-w2"></span><span class="ask-glow"></span><span class="ask-wave ask-w3"></span><span class="ask-cur"></span><span class="ask-bub"></span><span class="ask-bub"></span></span><span class="ask-glass"></span></span></span></span>Ask data</button>
   <div class="rail-foot">
     <div class="rail-foot-k">Data through</div>
     <div class="rail-foot-v" id="data-through">Sep 2026</div>
   </div>
 </aside>
-<button type="button" class="ask-orb ask-fab" aria-label="Ask data" aria-expanded="false" aria-controls="ask-panel"><span class="ask-ball" aria-hidden="true"></span></button>
+<button type="button" class="ask-orb ask-fab" aria-label="Ask data" aria-expanded="false" aria-controls="ask-panel"><span class="ask-x" aria-hidden="true"><span class="ask-shadow"></span><span class="ask-y"><span class="ask-ball"><span class="ask-slosh"><span class="ask-wave ask-w1"></span><span class="ask-wave ask-w2"></span><span class="ask-glow"></span><span class="ask-wave ask-w3"></span><span class="ask-cur"></span><span class="ask-bub"></span><span class="ask-bub"></span></span><span class="ask-glass"></span></span></span></span></button>
 <section class="ask-panel" id="ask-panel" role="dialog" aria-label="Ask the data" hidden>
-  <div class="ask-head"><h2>Ask the data</h2><button type="button" id="ask-close" aria-label="Close">&times;</button></div>
-  <div id="ask-out" aria-live="polite">
-    <p class="ask-hint">Type a question, or try one of these:</p>
-    <button type="button" class="ask-ex">How many modules closed in May?</button>
-    <button type="button" class="ask-ex">Which plant has the most cold soldering?</button>
-    <button type="button" class="ask-ex">What is the average TAT?</button>
+  <div class="ask-head"><span class="ask-mini"><span class="ask-x" aria-hidden="true"><span class="ask-shadow"></span><span class="ask-y"><span class="ask-ball"><span class="ask-slosh"><span class="ask-wave ask-w1"></span><span class="ask-wave ask-w2"></span><span class="ask-glow"></span><span class="ask-wave ask-w3"></span><span class="ask-cur"></span><span class="ask-bub"></span><span class="ask-bub"></span></span><span class="ask-glass"></span></span></span></span></span><h2>Ask the data</h2><button type="button" id="ask-close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="ask-out" role="log" aria-live="polite" aria-label="Questions and answers" tabindex="0">
+    <div id="ask-empty">
+      <p class="ask-hint">Type a question, or try one of these:</p>
+      <button type="button" class="ask-ex">How many modules closed in May?</button>
+      <button type="button" class="ask-ex">Which plant has the most cold soldering?</button>
+      <button type="button" class="ask-ex">What is the average TAT?</button>
+    </div>
   </div>
   <form class="ask-form" id="ask-form">
     <input id="ask-in" type="text" maxlength="300" autocomplete="off" placeholder="Ask a question..." aria-label="Your question">
-    <button type="submit" id="ask-send">Ask</button>
+    <button type="submit" id="ask-send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
   </form>
   <p class="ask-note">Searches all data, ignores filters</p>
 </section>
