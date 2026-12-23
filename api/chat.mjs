@@ -95,7 +95,7 @@ async function askModel(model, question, retry) {
         provider: { data_collection: 'allow' }, // owner's choice: the free model may train on question text
         messages: buildMessages(question, retry),
       }),
-      signal: AbortSignal.timeout(50000),
+      signal: AbortSignal.timeout(27000),
     });
     const text = await r.text();
     if (r.status === 429) return limited(text);
