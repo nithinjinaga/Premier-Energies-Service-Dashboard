@@ -109,7 +109,7 @@ async function askModel(model, question, retry) {
     return readSql(data.choices?.[0]?.message?.content);
   } catch (e) {
     if (e.name === 'TimeoutError') return json(504, { error: 'timeout' });
-    console.error('upstream', e.message);
+    console.error('upstream', e.name); // the message could quote a header
     return json(502, { error: 'upstream' });
   }
 }
