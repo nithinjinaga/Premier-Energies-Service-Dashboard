@@ -5,9 +5,133 @@ function askBare(sql) {
   return sql.replace(/'(?:[^']|'')*'/g, "''").replace(/"([^"]*)"/g, (_, n) => (/^\w+$/.test(n) ? n : 'x'));
 }
 
+// The only words a query may use for its own names and labels: anything else could be text smuggled onto the page.
+// Includes every word in api/_values.json; add new ones here when a test says so.
+const ASK_WORDS = new Set(`any completed financial a abhishek above action aesthetic affected after age air all and andhra apr april at aug august average avg backsheet before below bengal between
+  bihar blank both box breakage bucket burn busbar by c case cases categories category cell change channel chhattisgarh chip claim claims client closed
+  closing closure cold collection complaint complaints connection connectors contamination count counts crack credit current customer customers cutting
+  damage damaged date dates day days dec december decrease defect defective defects degradation delhi diff difference disaster discoloration distinct
+  down during each earliest el entrapment evaluation evidence external failure feb february first foreign found frame from fy g2b g2g g2t g2tb gap glass
+  goa group gujarat handled haryana healthy highest hotspot i improper in increase inspection installation investigation ipp issue item items jammu jan
+  january jb jul july jun junction june karnataka kashmir kerala lamination last latest lead least less lightning location locations longest lowest made
+  madhya maharashtra maintenance make manufactured manufacturer manufacturing mar march max maximum may mc4 mean median melt min minimum module modules
+  month monthly months more most n na nadu name natural new no non none not note nov november now number numbers oct october oem of ok old only open
+  opened or other others out over overall oxidation pack panel panels particle pct pegpl peipl pel pending peppl per percent percentage physical piece
+  pixon place places plant plants pradesh prev previous prime problem problems project projects pump punjab qty quantity quarter quarters rajasthan
+  range rank rate ratio raw reason received records refund refunded rejected repair repaired repeat repeated repeats replaced replacement replacements
+  reported resolution resolutions resolved rest ribbon rma sales scratches sep sept september serial serials serviced settle settled settlement share
+  shortest since site sites snail solar soldering solex spot start state states status string subcategories subcategory sum tab tamil tat telangana than
+  time times to top total totals town trail transit transparent trend turnaround type types under unique units unknown up upto utility uttar uttarakhand
+  value vs warranty watt wattage watts week weeks weight west wip wire with within without wp wrong year yearly years`.split(/\s+/));
+const ASK_COLS = new Set(`month serial complaint_by customer_type project state status plant category subcategory settle_days weight is_aggregate
+  complaint_no resolution module_type evaluation_raw reported_problem action wp make_year make_month location received_date settle_date`.split(/\s+/));
+const ASK_SQL = new Set(`select with as from where group by having order asc desc limit offset and or not in is null like glob between case when then else
+  end distinct union all except intersect exists collate nocase escape cast integer int real float text over partition nulls first last filter true false`.split(/\s+/));
+const ASK_FN = new Set(`sum total avg min max count group_concat round abs cast coalesce ifnull nullif iif length instr lower upper trim substr substring
+  strftime date julianday rank dense_rank row_number lag lead`.split(/\s+/));
+
+const askWords = t => t.toLowerCase().match(/[a-z0-9]+/g) || [];
+const askKnown = w => ASK_WORDS.has(w) || /^(p|q|h|fy)?\d{1,4}(w|wp)?$/.test(w);
+const askPlain = t => t.length <= 40 && /^[\w &/.,+%<>=():-]*$/.test(t) && askWords(t).length <= 6 && askWords(t).every(askKnown);
+
+// Splits SQL into { op } for bare words and symbols, { str }, { name } for "quoted" names, { num }. Null if anything else is in it.
+function askTokens(sql) {
+  const re = /\s*(?:'((?:[^']|'')*)'|"([^"]*)"|([a-z_]\w*|\|\||[<>!=]=|<>|[-(),.*/+%<>=])|(\d{1,6}(?:\.\d{0,4})?)(?![\w.]))/iy, out = [];
+  while (re.lastIndex < sql.length) {
+    const m = re.exec(sql);
+    if (!m) return null;
+    out.push({ str: m[1], name: m[2], op: m[3] && m[3].toLowerCase(), num: m[4] });
+  }
+  return out;
+}
+
+// Assumes the writer of the SQL is hostile: every word, label and output column must be recognisably about this data.
+function askGuard(sql) {
+  const LABELS = "Use only plain words such as modules, closed or percent for names and labels. Label a customer or place with CASE WHEN complaint_by LIKE '%X%' THEN 'X' END";
+  const t = askTokens(sql);
+  if (!t) return 'Use plain SQLite only';
+  if (t.filter(x => x.num).length > 25) return 'Use fewer numbers';
+  const op = i => t[i] && t[i].op;
+  const word = x => x.name !== undefined || (/^\w/.test(x.op || '') && !ASK_SQL.has(x.op)); // a column, alias or function
+  const unknown = new Set(), stack = [{}]; // one entry per open bracket: the SELECT it belongs to, and whether it is an IN (...) list
+
+  for (let i = 0; i < t.length; i++) {
+    const { op: o, str, name } = t[i], top = stack.at(-1);
+    if (o === '(') stack.push({ sel: top.sel, list: op(i - 1) === 'in' });
+    else if (o === ')') { if (stack.length > 1) stack.pop(); }
+    else if (o === 'select') {
+      top.list = false;
+      const problem = askSelect(i, top);
+      if (problem) return problem;
+    } else if (str !== undefined) {
+      let p = i - 1;
+      while (op(p) === '(' && /^(lower|upper)$/.test(op(p - 1))) p -= 2;
+      if (/^([<>=]=?|!=|<>|like|glob|between|and)$/.test(op(p)) || top.list) { // compared with, so never shown
+        const words = askWords(str);
+        if (str.length > 60 || !/^[\w %&.,/()+:'-]*$/.test(str) || words.some(w => w.length > 20)) return 'Filter with short plain values only';
+        words.filter(w => !askKnown(w)).forEach(w => unknown.add(w));
+        if (unknown.size > 10) return 'Filter on fewer values';
+      } else if (!askPlain(str) && !/^(%[YmdjW][-/ ]?)+$/.test(str) && !isMatchedText(i)) return LABELS;
+    } else if (name !== undefined) { if (!askPlain(name)) return LABELS; }
+    else if (word(t[i])) {
+      if (op(i + 1) === '(' && !ASK_FN.has(o)) return 'Use only basic SQLite functions';
+      if (/^(substr|substring|trim)$/.test(o) && op(i + 1) === '(') { // cutting up other text could spell anything
+        const owner = op(i + 3) === '.' && op(i + 2), a = owner ? i + 4 : i + 2, from = top.sel + 1;
+        if (o === 'trim' ? op(a + 1) !== ')' : op(a + 1) !== ',' || !/^(month|received_date|settle_date|make_year|make_month)$/.test(op(a)) ||
+            !/^(complaints|defects)$/.test(op(from)) || (owner && ![op(from), op(from + 1) === 'as' ? op(from + 2) : op(from + 1)].includes(owner)))
+          return 'Use trim on one column, and substr only on a date column directly from complaints or defects';
+      }
+      if (!ASK_COLS.has(o) && !(ASK_FN.has(o) && op(i + 1) === '(') && !/^[abcdmnpqrstwx]\d?$/.test(o) && !askPlain(o)) return LABELS;
+    }
+  }
+  return null;
+
+  // WHEN col LIKE '%X%' THEN 'X' only ever shows an X that is really in the data.
+  function isMatchedText(i) {
+    const before = t.slice(Math.max(0, i - 10), i).map(x => x.op || '~').join(' ');
+    const m = before.match(/\bwhen (?:(?:lower|upper) \( )?(?:\w+ \. )?(\w+)(?: \))? (?:like|==?) ~ then$/);
+    return m && ASK_COLS.has(m[1]) && /^[^%_]{3,}$/.test(t[i].str) && t[i - 2].str.replace(/^%|%$/g, '').toLowerCase() === t[i].str.toLowerCase();
+  }
+
+  // Every output column must use the data (or be a plain label next to one that does). Records where FROM is in entry.sel.
+  function askSelect(start, entry) {
+    const items = [[]];
+    let d = 0, i = start + 1;
+    entry.sel = NaN;
+    for (; i < t.length; i++) {
+      const o = op(i);
+      if (o === '(') d++; else if (o === ')' && --d < 0) break;
+      if (!d && /^(from|where|group|order|limit|union|except|intersect)$/.test(o)) break;
+      if (!d && o === ',') items.push([]); else if (d || !/^(distinct|all)$/.test(o)) items.at(-1).push(t[i]);
+    }
+    if (op(i) === 'from') {
+      entry.sel = i;
+      for (d = 0; ++i < t.length;) {
+        const o = op(i);
+        if (o === '(') d++; else if (o === ')' && --d < 0) break;
+        if (!d && /^(where|group|having|order|limit|union|except|intersect)$/.test(o)) break;
+        if (!d && o === ',') return 'Use one table or view, no joins';
+      }
+    }
+    const kinds = items.map(item => {
+      const size = item.length, last = item.at(-1), prev = item.at(-2);
+      if (prev && (last.str !== undefined || word(last)) && (!prev.op || /^(as|\)|end)$/.test(prev.op) || word(prev))) // drop the alias
+        item = item.slice(0, prev.op === 'as' ? -2 : -1);
+      if (item.length === 1 && item[0].str !== undefined) return 'label';
+      if (item.length === size && item.some(x => x.str !== undefined && !askPlain(x.str))) return 'unnamed'; // its text would be the heading
+      if (item.length === 1 && item[0].num === '1' && op(start - 2) === 'exists') return 'data';
+      return item.some((x, n) => (word(x) && !(item[n + 1] && item[n + 1].op === '(')) ||
+        (x.op === '*' && (!n || /^[.(]$/.test(item[n - 1].op)))) ? 'data' : '';
+    });
+    if (kinds.includes('unnamed')) return 'Name every result column with AS';
+    return kinds.includes('') || !kinds.includes('data') ? 'Every result column must come from the complaints data' : null;
+  }
+}
+
 // Returns null when the SQL is fine, or a short instruction that is sent back on the retry.
 function checkSql(sql) {
   const raw = String(sql || '').trim().replace(/;\s*$/, '');
+  if (raw.length > 1200 || /[^\x20-\x7e\t\r\n]/.test(raw)) return 'Write a shorter query in plain characters';
   const s = askBare(raw);
   if (!/^(select|with)\b/i.test(s)) return 'Write one SELECT statement';
   if (/;|--|\/\*|`|\[/.test(s)) return 'One statement only, no comments, backticks or brackets';
@@ -19,7 +143,9 @@ function checkSql(sql) {
       /\bsubstr\w*\s*\(\s*month[^)]*\)\s*(=|!=|<|>|in\b|like\b|between\b)/i.test(s) ||
       /\bmonth\s*(=|!=|<>|[<>]=?|(not\s+)?between|(not\s+)?in\s*\()\s*'(?!\d{4}-\d{2}')/i.test(raw))
     return "Filter month with full 'YYYY-MM' codes only";
-  return null;
+  if (/->|\bx''|(\b(complaints|defects)|'')\s+as\s*\(|\)\s*as\s*\(/i.test(s)) return 'Use plain SQLite only';
+  if (!/\bfrom\s+(complaints|defects)\b/i.test(s)) return 'Read from complaints or defects';
+  return askGuard(raw);
 }
 
 // Describes what was counted. Read from the SQL that ran, so it cannot disagree with the number.
@@ -84,6 +210,7 @@ function createAsker({ post, loadDb, runSql }) {
       if (!problem) {
         try { return { rows: runSql(data, r.sql), sql: r.sql }; } catch (e) { problem = e.message; }
       }
+      if (r.retried) break; // the server already used the second request
       retry = { sql: r.sql, error: problem };
     }
     return { error: 'cannot_answer' };
@@ -127,7 +254,7 @@ function initAsk({ SQL, defectCond, mlabel, h }) {
     async post(body) {
       try {
         const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body), signal: AbortSignal.timeout(55000) });
+          body: JSON.stringify(body), signal: AbortSignal.timeout(105000) });
         return await r.json();
       } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' }; }
     },
