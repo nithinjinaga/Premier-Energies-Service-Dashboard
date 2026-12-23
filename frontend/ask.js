@@ -287,11 +287,7 @@ function initAsk({ SQL, defectCond, mlabel, h }) {
   function setWaiting(on) {
     waiting = on;
     syncSend();
-    orbs.forEach(o => {
-      o.classList.toggle('busy', on);
-      // changes speed without the jump a new animation-duration would cause
-      o.getAnimations({ subtree: true }).forEach(a => { if (/^ask-flow/.test(a.animationName)) a.updatePlaybackRate(on ? 4 : 1); });
-    });
+    orbs.forEach(o => o.classList.toggle('busy', on)); // orb.js speeds up on this
   }
 
   async function submit(question) {
