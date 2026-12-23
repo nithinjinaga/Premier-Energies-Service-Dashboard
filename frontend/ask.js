@@ -69,4 +69,106 @@ function renderRows(rows, h, mlabel = {}) {
   return `<ol class="ask-list">${items}</ol>` + (rows.length > ASK_MAX ? `<p class="ask-lbl">Showing the first ${ASK_MAX}.</p>` : '');
 }
 
-if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows };
+// One question at a time. Loads the data first, so a bad connection never uses up a request.
+function createAsker({ post, loadDb, runSql }) {
+  let db = null, running = false;
+  const load = () => (db = db || Promise.resolve().then(loadDb).catch(e => { db = null; throw e; }));
+  async function answer(question) {
+    let data;
+    try { data = await load(); } catch (e) { return { error: 'load_failed' }; }
+    let retry;
+    for (let i = 0; i < 2; i++) {
+      const r = await post(retry ? { question, retry } : { question });
+      if (r.error || !r.sql) return { error: r.error || 'cannot_answer' };
+      let problem = checkSql(r.sql);
+      if (!problem) {
+        try { return { rows: runSql(data, r.sql), sql: r.sql }; } catch (e) { problem = e.message; }
+      }
+      retry = { sql: r.sql, error: problem };
+    }
+    return { error: 'cannot_answer' };
+  }
+  const ask = async question => {
+    if (running) return null;
+    running = true;
+    try { return await answer(question); } finally { running = false; }
+  };
+  ask.preload = () => load().catch(() => {}); // a failure is reported when a question is asked
+  return ask;
+}
+
+const ASK_MSG = {
+  cannot_answer: "I can't answer that reliably. Try rewording it.",
+  busy: 'Busy right now. Try again in a minute.',
+  daily_limit: "Today's question limit is reached. Try again tomorrow.",
+  timeout: 'That took too long. Please try again.',
+  load_failed: "Couldn't load the data. Check your connection and ask again.",
+};
+
+function initAsk({ SQL, defectCond, mlabel, h }) {
+  const panel = document.getElementById('ask-panel'), out = document.getElementById('ask-out');
+  const form = document.getElementById('ask-form'), input = document.getElementById('ask-in'), send = document.getElementById('ask-send');
+  const orbs = [...document.querySelectorAll('.ask-orb')];
+  let opener = orbs[0];
+
+  const ask = createAsker({
+    async loadDb() {
+      const r = await fetch('full.db.gz');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      let buf = new Uint8Array(await r.arrayBuffer());
+      if (buf[0] === 0x1f && buf[1] === 0x8b) // still gzipped (some hosts unpack it for us)
+        buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const db = new SQL.Database(buf);
+      db.run('CREATE VIEW defects AS SELECT * FROM complaints WHERE ' + defectCond);
+      db.run('PRAGMA query_only=ON');
+      if (db.exec('PRAGMA query_only')[0].values[0][0] !== 1) throw new Error('read-only mode unavailable');
+      return db;
+    },
+    async post(body) {
+      try {
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+        return await r.json();
+      } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' }; }
+    },
+    // ponytail: runs on the page's own thread; move to a web worker with a timeout if a slow query ever freezes the tab
+    runSql(db, sql) {
+      const stmt = db.prepare(sql), rows = [];
+      try { while (rows.length <= ASK_MAX && stmt.step()) rows.push(stmt.getAsObject()); } finally { stmt.free(); }
+      return rows;
+    },
+  });
+
+  function toggle(open) {
+    panel.hidden = !open;
+    orbs.forEach(o => o.setAttribute('aria-expanded', open));
+    if (open) { ask.preload(); input.focus(); } else opener.focus();
+  }
+  orbs.forEach(o => { o.onclick = () => { opener = o; toggle(panel.hidden); }; });
+  document.getElementById('ask-close').onclick = () => toggle(false);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+
+  async function submit(question) {
+    question = question.trim();
+    if (!question || send.disabled) return;
+    const head = `<p class="ask-q">${h(question)}</p>`;
+    send.disabled = true;
+    orbs.forEach(o => o.classList.add('busy'));
+    out.innerHTML = head + '<p class="ask-msg">Checking the data…</p>';
+    let r;
+    try { r = await ask(question); } catch (e) { r = { error: 'unknown' }; }
+    if (r && r.sql) {
+      console.debug('ask:', r.sql);
+      out.innerHTML = head + renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h(askCaption(r.sql, mlabel))}</p>`;
+    } else {
+      out.innerHTML = head + `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
+    }
+    out.scrollTop = 0;
+    send.disabled = false;
+    orbs.forEach(o => o.classList.remove('busy'));
+  }
+  form.onsubmit = e => { e.preventDefault(); if (send.disabled) return; const q = input.value; input.value = ''; submit(q); };
+  out.onclick = e => { const b = e.target.closest('.ask-ex'); if (b) submit(b.textContent); };
+}
+
+if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows, createAsker };

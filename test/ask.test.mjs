@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import api, { buildMessages } from '../api/chat.mjs';
 import ask from '../frontend/ask.js';
 
-const { checkSql, askCaption, renderRows } = ask;
+const { checkSql, askCaption, renderRows, createAsker } = ask;
 
 const root = join(import.meta.dirname, '..');
 let full;
@@ -218,4 +218,61 @@ test('prompt carries the rules and no customer names', () => {
   for (const must of ['SUM(weight)', 'Latest month: 2026-11', 'JB Cold Soldering', 'P2 - PEPPL', 'cannot_answer']) assert.ok(p.includes(must), must);
   for (const { c } of openData().prepare('SELECT DISTINCT complaint_by c FROM complaints').all())
     assert.ok(!p.includes(c), c);
+});
+
+// ---------- ask flow ----------
+const GOOD_SQL = 'SELECT SUM(weight) AS modules FROM complaints';
+function asker(over = {}) {
+  const log = { posts: [], loads: 0 };
+  const replies = over.replies || [{ sql: GOOD_SQL }];
+  const ask = createAsker({
+    loadDb: async () => { log.loads++; return over.loadDb ? over.loadDb(log.loads) : 'db'; },
+    post: async body => { log.posts.push(body); return replies[Math.min(log.posts.length, replies.length) - 1]; },
+    runSql: over.runSql || (() => [{ modules: 5 }]),
+  });
+  return { ask, log };
+}
+test('asker returns rows after one request', async () => {
+  const { ask, log } = asker();
+  assert.deepEqual(await ask('q'), { rows: [{ modules: 5 }], sql: GOOD_SQL });
+  assert.deepEqual(log.posts, [{ question: 'q' }]);
+});
+test('asker retries once when the check rejects the SQL', async () => {
+  const bad = 'SELECT COUNT(*) FROM complaints';
+  const { ask, log } = asker({ replies: [{ sql: bad }, { sql: GOOD_SQL }] });
+  assert.equal((await ask('q')).sql, GOOD_SQL);
+  assert.deepEqual(log.posts[1], { question: 'q', retry: { sql: bad, error: checkSql(bad) } });
+});
+test('asker retries once when the query fails to run', async () => {
+  let n = 0;
+  const { ask, log } = asker({ runSql: () => { if (!n++) throw new Error('no such column: x'); return []; } });
+  assert.deepEqual((await ask('q')).rows, []);
+  assert.equal(log.posts[1].retry.error, 'no such column: x');
+});
+test('asker gives up after two bad queries', async () => {
+  const { ask, log } = asker({ replies: [{ sql: 'DROP TABLE x' }] });
+  assert.deepEqual(await ask('q'), { error: 'cannot_answer' });
+  assert.equal(log.posts.length, 2);
+});
+test('asker does not retry a refusal or a limit', async () => {
+  for (const error of ['cannot_answer', 'busy', 'daily_limit']) {
+    const { ask, log } = asker({ replies: [{ error }] });
+    assert.deepEqual(await ask('q'), { error });
+    assert.equal(log.posts.length, 1);
+  }
+});
+test('asker ignores a second question while one is running', async () => {
+  const { ask, log } = asker();
+  const [a, b] = await Promise.all([ask('one'), ask('two')]);
+  assert.ok(a.rows); assert.equal(b, null);
+  assert.equal(log.posts.length, 1);
+  assert.ok((await ask('three')).rows);
+});
+test('asker recovers from a failed download without using a request', async () => {
+  const { ask, log } = asker({ loadDb: n => { if (n === 1) throw new Error('offline'); return 'db'; } });
+  assert.deepEqual(await ask('q'), { error: 'load_failed' });
+  assert.equal(log.posts.length, 0);
+  assert.ok((await ask('q')).rows);
+  assert.ok((await ask('q')).rows);
+  assert.equal(log.loads, 2);
 });

@@ -492,6 +492,41 @@ tbody tr:hover td{background:var(--row-tint)}
   .knobbtn{margin-left:auto}
   .topbar-end{flex-wrap:wrap;gap:var(--s-2)}
 }
+/* ---------- ask the data: orb + panel ---------- */
+.ask-orb{display:flex;flex-direction:column;align-items:center;gap:var(--s-2);margin:auto auto 0;padding:var(--s-2);background:none;border:0;border-radius:var(--r-lg);color:var(--text-2);font-size:var(--fs-nav);font-weight:600;cursor:pointer}
+.ask-orb:hover{color:var(--primary)}
+.ask-ball{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0,rgba(255,255,255,.55) 9%,transparent 30%),radial-gradient(circle at 68% 78%,color-mix(in srgb,var(--primary) 35%,#7fe3ff) 0,transparent 48%),radial-gradient(circle at 45% 42%,color-mix(in srgb,var(--primary) 60%,#fff) 0,var(--primary) 52%,color-mix(in srgb,var(--primary) 62%,#000) 100%);box-shadow:0 0 18px color-mix(in srgb,var(--primary) 55%,transparent),0 6px 16px color-mix(in srgb,var(--primary) 30%,transparent),inset 0 -5px 10px rgba(0,0,0,.22);animation:ask-breathe 4s ease-in-out infinite}
+.ask-orb.busy .ask-ball{animation-duration:1s}
+@keyframes ask-breathe{50%{transform:scale(1.07);filter:brightness(1.12)}}
+.ask-fab{display:none}
+.ask-panel{position:fixed;z-index:60;left:calc(var(--edge) + var(--rail-w) + var(--s-3));bottom:var(--edge);width:360px;max-height:min(560px,calc(100vh - var(--s-8)));display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);background:var(--bg-surface);color:var(--text-1);border:var(--bw) solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-3)}
+.ask-panel[hidden]{display:none}
+.ask-head{display:flex;align-items:center;justify-content:space-between}
+.ask-head h2{font-size:var(--fs-h2);font-weight:600}
+.ask-head button{width:var(--s-8);height:var(--s-8);border:0;background:none;color:var(--text-2);font-size:var(--fs-h1);line-height:1;border-radius:var(--r-md);cursor:pointer}
+#ask-out{overflow:auto;min-height:0}
+.ask-ex{display:block;width:100%;margin-top:var(--s-2);padding:var(--s-2) var(--s-3);text-align:left;background:var(--primary-50);color:var(--primary-600);border:0;border-radius:var(--r-md);font-size:var(--fs-small);font-weight:500;cursor:pointer}
+.ask-q{font-weight:600;margin-bottom:var(--s-2);overflow-wrap:anywhere}
+.ask-msg,.ask-hint{color:var(--text-2)}
+.ask-big{font-size:var(--fs-display);font-weight:800;letter-spacing:-.03em;line-height:1.2;overflow-wrap:anywhere}
+.ask-lbl,.ask-cap,.ask-note{font-size:var(--fs-small);color:var(--text-3)}
+.ask-cap{margin-top:var(--s-3)}
+.ask-list{list-style:none}
+.ask-list li,.ask-pairs div{display:flex;justify-content:space-between;gap:var(--s-3);padding:var(--s-2) 0;border-bottom:var(--bw) solid var(--border)}
+.ask-list li span,.ask-pairs dt{flex:1;overflow-wrap:anywhere}
+.ask-list b,.ask-pairs dd{font-weight:600;font-variant-numeric:tabular-nums}
+.ask-list small{font-weight:400;color:var(--text-3)}
+.ask-form{display:flex;gap:var(--s-2)}
+.ask-form input{flex:1;min-width:0;height:var(--h-ctl);padding:0 var(--s-3);background:var(--bg-surface);color:var(--text-1);border:var(--bw) solid var(--border-strong);border-radius:var(--r-md);font-size:var(--fs-body)}
+.ask-form button{height:var(--h-ctl);padding:0 var(--s-4);border:0;border-radius:var(--r-md);background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
+.ask-form button:disabled{opacity:.5;cursor:default}
+@media (max-width:48em){
+  .ask-fab{display:flex;position:fixed;z-index:59;right:var(--edge);bottom:var(--edge);margin:0;padding:0;border-radius:50%}
+  .ask-panel{left:var(--edge);right:var(--edge);bottom:calc(var(--edge) + 52px + var(--s-4));width:auto;max-height:70vh}
+  .ask-form input{font-size:16px;height:var(--h-touch)}
+  .ask-form button{height:var(--h-touch)}
+}
+@media print{.ask-orb,.ask-panel{display:none}}
 </style>
 </head>
 <body>
@@ -510,11 +545,27 @@ tbody tr:hover td{background:var(--row-tint)}
     <a class="rl" href="#sec-trend"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>Volume &amp; Trend</a>
     <a class="rl" href="#sec-records"><svg class="rl-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 20V10"/></svg>Records</a>
   </nav>
+  <button type="button" class="ask-orb" aria-expanded="false" aria-controls="ask-panel"><span class="ask-ball" aria-hidden="true"></span>Ask data</button>
   <div class="rail-foot">
     <div class="rail-foot-k">Data through</div>
     <div class="rail-foot-v" id="data-through">Sep 2026</div>
   </div>
 </aside>
+<button type="button" class="ask-orb ask-fab" aria-label="Ask data" aria-expanded="false" aria-controls="ask-panel"><span class="ask-ball" aria-hidden="true"></span></button>
+<section class="ask-panel" id="ask-panel" role="dialog" aria-label="Ask the data" hidden>
+  <div class="ask-head"><h2>Ask the data</h2><button type="button" id="ask-close" aria-label="Close">&times;</button></div>
+  <div id="ask-out" aria-live="polite">
+    <p class="ask-hint">Type a question, or try one of these:</p>
+    <button type="button" class="ask-ex">How many modules closed in May?</button>
+    <button type="button" class="ask-ex">Which plant has the most cold soldering?</button>
+    <button type="button" class="ask-ex">What is the average TAT?</button>
+  </div>
+  <form class="ask-form" id="ask-form">
+    <input id="ask-in" type="text" maxlength="300" autocomplete="off" placeholder="Ask a question..." aria-label="Your question">
+    <button type="submit" id="ask-send">Ask</button>
+  </form>
+  <p class="ask-note">Searches all data, ignores filters</p>
+</section>
 <div class="main">
   <header class="pagehead" id="sec-overview">
     <h1>After Sales Dashboard</h1>
@@ -619,6 +670,7 @@ tbody tr:hover td{background:var(--row-tint)}
   <div class="loading-title">Loading dashboard…</div>
   <div class="loading-pct" id="load-pct">0%</div>
 </div>
+<script src="ask.js"></script>
 <script>
 let DB=null;
 const MONTHS = ["2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"];
@@ -1236,6 +1288,7 @@ document.getElementById('pgjump').onkeydown=e=>{if(e.key==='Enter')jumpToPage();
     logoFill.style.height='100%';pct.textContent='Building charts…';
     const buf=new Uint8Array(await new Blob(chunks).arrayBuffer());
     DB=new SQL.Database(buf);
+    initAsk({SQL,defectCond:DEFECT_COND,mlabel:MLABEL,h});
     query("SELECT DISTINCT category,subcategory FROM complaints WHERE category!='No Issue'")
       .forEach(r=>(SUBMAP[r.category]=SUBMAP[r.category]||new Set()).add(r.subcategory));
     query("SELECT DISTINCT customer_type,complaint_by FROM complaints WHERE customer_type IS NOT NULL AND complaint_by IS NOT NULL AND customer_type!='' AND complaint_by!=''")
