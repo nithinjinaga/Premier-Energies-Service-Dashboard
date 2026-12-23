@@ -22,17 +22,18 @@ const cases = JSON.parse(readFileSync(join(root, 'test/questions.json'), 'utf8')
 
 const GAP = Number(process.env.ASK_GAP_MS ?? 3100); // stay under 20 requests a minute
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let requests = 0, last = 0, lastSql = '';
-async function post(body) {
-  await sleep(last + GAP - Date.now());
-  last = Date.now(); requests++;
+let requests = 0, nextSlot = 0;
+async function post(body, seen) {
+  const slot = Math.max(Date.now(), nextSlot);
+  nextSlot = slot + GAP;
+  await sleep(slot - Date.now());
+  requests++;
   const r = await api.fetch(new Request('http://localhost/api/chat', {
     method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) }));
   const j = await r.json();
-  lastSql = j.sql || '';
+  seen.push(j.sql || j.error);
   return j;
 }
-const asker = ask.createAsker({ loadDb: () => db, post, runSql: (_, sql) => run(sql) });
 
 const same = (a, b) => typeof a === 'number' ? typeof b === 'number' && Math.abs(a - b) <= 0.1 : String(a) === String(b);
 const holds = (want, got) => got && Object.values(want).every(v => Object.values(got).some(g => same(v, g)));
@@ -45,20 +46,28 @@ function correct(ref, got) {
 }
 
 const tally = { PASS: 0, REFUSED: 0, WRONG: 0, ERROR: 0 };
-const redo = [];
-for (const c of cases) {
-  const r = await asker(c.q);
-  let mark;
-  if (r.error && r.error !== 'cannot_answer') mark = 'ERROR';
-  else if (c.refuse) mark = r.error ? 'PASS' : 'WRONG';
-  else mark = r.error ? 'REFUSED' : correct(c.ref, r.rows) ? 'PASS' : 'WRONG';
-  tally[mark]++;
-  console.log(`${mark.padEnd(7)} ${c.id}. ${c.q}`);
-  if (mark !== 'PASS') {
-    redo.push(c.id);
-    console.log(`        ${r.error || ''} sql: ${lastSql}\n        got: ${JSON.stringify(r.rows?.slice(0, 5))}\n        want: ${c.ref ? JSON.stringify(run(c.ref).slice(0, 5)) : 'a refusal'}`);
+const redo = [], queue = [...cases];
+let errorsInARow = 0;
+async function worker() { // two at a time, request starts still GAP apart
+  for (let c; errorsInARow < 4 && (c = queue.shift());) {
+    const seen = [], t = Date.now();
+    const r = await ask.createAsker({ loadDb: () => db, post: b => post(b, seen), runSql: (_, sql) => run(sql) })(c.q);
+    let mark;
+    if (r.error && r.error !== 'cannot_answer') mark = 'ERROR';
+    else if (c.refuse) mark = r.error ? 'PASS' : 'WRONG';
+    else mark = r.error ? 'REFUSED' : correct(c.ref, r.rows) ? 'PASS' : 'WRONG';
+    tally[mark]++;
+    errorsInARow = r.error === 'daily_limit' ? 4 : mark === 'ERROR' ? errorsInARow + 1 : 0;
+    let line = `${mark.padEnd(7)} ${c.id}. ${c.q} (${Math.round((Date.now() - t) / 1000)}s, ${seen.length} req)`;
+    if (mark !== 'PASS') {
+      redo.push(c.id);
+      line += `\n        tried: ${seen.join('\n        then:  ')}\n        got:  ${JSON.stringify(r.rows?.slice(0, 5))}\n        want: ${c.ref ? JSON.stringify(run(c.ref).slice(0, 5)) : 'a refusal'}`;
+    }
+    console.log(line);
   }
-  if (mark === 'ERROR') { console.log(`Stopped: ${r.error}`); break; }
 }
+await Promise.all([1, 2].map(worker));
+redo.push(...queue.map(c => c.id));
+if (queue.length) console.log('Stopped early: too many errors or the daily limit');
 console.log(tally, `requests used: ${requests}`, redo.length ? `rerun with --only=${redo.join(',')}` : '');
 process.exitCode = tally.WRONG || tally.ERROR ? 1 : 0;

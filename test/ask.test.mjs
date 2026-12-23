@@ -176,8 +176,8 @@ test('chat returns the SQL and sends the right request', async () => {
   assert.equal(body.model, MODEL);
   assert.equal(body.models, undefined);
   assert.equal(body.temperature, 0);
-  assert.equal(body.max_tokens, 2000);
-  assert.deepEqual(body.reasoning, { enabled: false });
+  assert.equal(body.max_tokens, 4000);
+  assert.deepEqual(body.reasoning, { effort: 'low', exclude: true });
   assert.deepEqual(body.response_format, { type: 'json_object' });
   assert.deepEqual(body.provider, { data_collection: 'deny' });
   assert.equal(body.messages.at(-1).content, 'How many closed?');

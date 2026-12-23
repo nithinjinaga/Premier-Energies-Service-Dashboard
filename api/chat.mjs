@@ -86,13 +86,13 @@ export default {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model, temperature: 0, max_tokens: 2000,
-          reasoning: { enabled: false },
+          model, temperature: 0, max_tokens: 4000, // includes thinking tokens
+          reasoning: { effort: 'low', exclude: true }, // some free models refuse to run with thinking off
           response_format: { type: 'json_object' },
           provider: { data_collection: 'deny' },
           messages: buildMessages(question, body.retry),
         }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(50000),
       });
       const text = await r.text();
       if (r.status === 429) return limited(text);

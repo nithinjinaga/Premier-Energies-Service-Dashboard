@@ -127,7 +127,7 @@ function initAsk({ SQL, defectCond, mlabel, h }) {
     async post(body) {
       try {
         const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+          body: JSON.stringify(body), signal: AbortSignal.timeout(55000) });
         return await r.json();
       } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' }; }
     },
