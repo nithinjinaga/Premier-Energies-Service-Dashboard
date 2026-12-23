@@ -179,7 +179,7 @@ test('chat returns the SQL and sends the right request', async () => {
   assert.equal(body.max_tokens, 4000);
   assert.deepEqual(body.reasoning, { effort: 'low', exclude: true });
   assert.deepEqual(body.response_format, { type: 'json_object' });
-  assert.deepEqual(body.provider, { data_collection: 'deny' });
+  assert.deepEqual(body.provider, { data_collection: 'allow' });
   assert.equal(body.messages.at(-1).content, 'How many closed?');
 });
 test('chat accepts fenced JSON and refuses anything that is not SQL', async () => {

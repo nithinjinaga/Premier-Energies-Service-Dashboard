@@ -38,6 +38,7 @@ RULES
 - "P2" means plant 'P2 - PEPPL', and likewise for the others. When ranking or listing plants, exclude 'NA','N/A','Unknown'. When ranking other columns, exclude '', 'NA', 'N/A'.
 - "Cold soldering" is subcategory 'JB Cold Soldering'. "Junction box" is the category. Top defects or problems: GROUP BY subcategory.
 - Repeat modules: GROUP BY serial HAVING COUNT(*)>1, with serial != ''.
+- "Defects at/in/for X" asks for one total. Break a number down only when asked: by, wise, which, top, compare, trend.
 - Comparisons and trends return one row per item. "Which has the most" returns the name and the number.
 - One SELECT on one table or view. No joins, comments or semicolons. Give columns short readable names.
 - Fix obvious typos ("mold defects" = module defects).
@@ -89,7 +90,7 @@ export default {
           model, temperature: 0, max_tokens: 4000, // includes thinking tokens
           reasoning: { effort: 'low', exclude: true }, // some free models refuse to run with thinking off
           response_format: { type: 'json_object' },
-          provider: { data_collection: 'deny' },
+          provider: { data_collection: 'allow' }, // owner's choice: the free model may train on question text
           messages: buildMessages(question, body.retry),
         }),
         signal: AbortSignal.timeout(50000),
