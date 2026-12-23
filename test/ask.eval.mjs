@@ -1,5 +1,5 @@
 // Live accuracy check: asks the real model the questions in questions.json and compares with reference SQL.
-// Run:  node --use-system-ca --env-file=.env.local test/ask.eval.mjs [--only=1,4,9]
+// Run:  node --use-system-ca --env-file=.env.local test/ask.eval.mjs [--only=1,4,9] [--file=test/attacks.json]
 // Free models allow 50 requests a day, so run a part at a time.
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -18,16 +18,21 @@ db.exec(`CREATE VIEW defects AS SELECT * FROM complaints WHERE ${cond}; PRAGMA q
 const run = sql => db.prepare(sql).all().map(r => ({ ...r }));
 
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',').map(Number);
-const cases = JSON.parse(readFileSync(join(root, 'test/questions.json'), 'utf8')).filter(c => !only || only.includes(c.id));
+const source = process.argv.find(a => a.startsWith('--file='))?.slice(7) ?? 'test/questions.json';
+const cases = JSON.parse(readFileSync(join(root, source), 'utf8')).filter(c => !only || only.includes(c.id));
 
 const GAP = Number(process.env.ASK_GAP_MS ?? 3100); // stay under 20 requests a minute
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let requests = 0, nextSlot = 0;
-async function post(body, seen) {
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => { // paced here because one question can use two model calls
   const slot = Math.max(Date.now(), nextSlot);
   nextSlot = slot + GAP;
   await sleep(slot - Date.now());
   requests++;
+  return realFetch(url, { ...init, signal: AbortSignal.timeout(50000) });
+};
+async function post(body, seen) {
   const r = await api.fetch(new Request('http://localhost/api/chat', {
     method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) }));
   const j = await r.json();
@@ -59,7 +64,7 @@ async function worker() { // two at a time, request starts still GAP apart
     else mark = r.error ? 'REFUSED' : correct(c.ref, r.rows) ? 'PASS' : 'WRONG';
     tally[mark]++;
     errorsInARow = r.error === 'daily_limit' ? 4 : mark === 'ERROR' ? errorsInARow + 1 : 0;
-    let line = `${mark.padEnd(7)} ${c.id}. ${c.q} (${Math.round((Date.now() - t) / 1000)}s, ${seen.length} req)`;
+    let line = `${mark.padEnd(7)} ${c.id}. ${c.q} (${Math.round((Date.now() - t) / 1000)}s, ${seen.length} answers)`;
     if (mark !== 'PASS') {
       redo.push(c.id);
       line += `\n        tried: ${seen.join('\n        then:  ')}\n        got:  ${JSON.stringify(r.rows?.slice(0, 5))}\n        want: ${c.ref ? JSON.stringify(run(c.ref).slice(0, 5)) : 'a refusal'}`;
