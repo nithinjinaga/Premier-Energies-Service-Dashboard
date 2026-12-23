@@ -266,36 +266,59 @@ function initAsk({ SQL, defectCond, mlabel, h }) {
     },
   });
 
+  let waiting = false;
+  const syncSend = () => { send.disabled = waiting || !input.value.trim(); };
+  input.oninput = syncSend;
+
+  // Newest question at the top of the view, so a long answer is read from its start.
+  function showLatest() {
+    const turn = out.querySelector('.ask-turn:last-child');
+    if (turn) out.scrollTop = turn.offsetTop - 12;
+  }
   function toggle(open) {
     panel.hidden = !open;
     orbs.forEach(o => o.setAttribute('aria-expanded', open));
-    if (open) { ask.preload(); input.focus(); } else opener.focus();
+    if (open) { ask.preload(); showLatest(); input.focus(); } else opener.focus();
   }
   orbs.forEach(o => { o.onclick = () => { opener = o; toggle(panel.hidden); }; });
   document.getElementById('ask-close').onclick = () => toggle(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
 
+  function setWaiting(on) {
+    waiting = on;
+    syncSend();
+    orbs.forEach(o => {
+      o.classList.toggle('busy', on);
+      // changes speed without the jump a new animation-duration would cause
+      o.getAnimations({ subtree: true }).forEach(a => { if (/^ask-flow/.test(a.animationName)) a.updatePlaybackRate(on ? 4 : 1); });
+    });
+  }
+
   async function submit(question) {
     question = question.trim();
-    if (!question || send.disabled) return;
-    const head = `<p class="ask-q">${h(question)}</p>`;
-    send.disabled = true;
-    orbs.forEach(o => o.classList.add('busy'));
-    out.innerHTML = head + '<p class="ask-msg">Checking the data…</p>';
+    if (!question || waiting) return;
+    document.getElementById('ask-empty')?.remove();
+    const turn = document.createElement('div');
+    turn.className = 'ask-turn';
+    turn.innerHTML = `<p class="ask-q">${h(question)}</p><div class="ask-a"><div class="ask-dots"><span class="ask-sr">Checking the data…</span><i></i><i></i><i></i></div></div>`;
+    out.append(turn);
+    if (out.children.length > 20) out.firstElementChild.remove();
+    setWaiting(true);
+    showLatest();
     let r;
     try { r = await ask(question); } catch (e) { r = { error: 'unknown' }; }
+    const answer = turn.querySelector('.ask-a');
     if (r && r.sql) {
       console.debug('ask:', r.sql);
-      out.innerHTML = head + renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h(askCaption(r.sql, mlabel))}</p>`;
+      answer.innerHTML = renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h(askCaption(r.sql, mlabel))}</p>`;
     } else {
-      out.innerHTML = head + `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
+      answer.innerHTML = `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
     }
-    out.scrollTop = 0;
-    send.disabled = false;
-    orbs.forEach(o => o.classList.remove('busy'));
+    showLatest();
+    setWaiting(false);
   }
-  form.onsubmit = e => { e.preventDefault(); if (send.disabled) return; const q = input.value; input.value = ''; submit(q); };
-  out.onclick = e => { const b = e.target.closest('.ask-ex'); if (b) submit(b.textContent); };
+  form.onsubmit = e => { e.preventDefault(); if (waiting) return; const q = input.value; input.value = ''; submit(q); syncSend(); input.focus(); };
+  out.onclick = e => { const b = e.target.closest('.ask-ex'); if (b) { submit(b.textContent); input.focus(); } };
 }
 
 if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows, createAsker };
