@@ -41,7 +41,8 @@ function correct(ref, got) {
   const want = run(ref);
   if (want.every(r => Object.values(r).every(v => v === null)))
     return got.every(r => Object.values(r).every(v => v === null || v === 0));
-  if (/\blimit\b/i.test(ref)) return want.every((w, i) => holds(w, got[i]));
+  const limit = Number(ref.match(/\blimit\s+(\d+)/i)?.[1]);
+  if (want.length === limit) return want.every((w, i) => holds(w, got[i])); // a real top-N: order matters
   return got.length === want.length && want.every(w => got.some(g => holds(w, g)));
 }
 
