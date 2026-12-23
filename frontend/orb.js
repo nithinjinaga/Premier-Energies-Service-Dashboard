@@ -19,12 +19,12 @@ void main(){
   float body=fbm(u*.95+w*1.5-vec2(t*.07,t*.05));
   float wisp=fbm(u*1.7+w*2.2+vec2(t*.09,3.1));
   float h=.13+u.y*.72+body*1.7+wisp*.32+.06*sin(t*.5)+bloom*.55*(1.-r);                 // height of the cloud bank
-  vec3 c=mix(vec3(.0,.29,.93), vec3(.02,.50,1.), smoothstep(-.75,-.2,h));
-  c=mix(c, vec3(.45,.80,1.), smoothstep(-.22,.12,h));
-  c=mix(c, vec3(.86,.965,1.), smoothstep(.04,.36,h));
+  vec3 c=mix(vec3(.0,.11,.55), vec3(.01,.31,.86), smoothstep(-.75,-.2,h));
+  c=mix(c, vec3(.27,.61,.97), smoothstep(-.22,.12,h));
+  c=mix(c, vec3(.72,.88,1.), smoothstep(.04,.36,h));
   c=mix(c, vec3(1.), smoothstep(.3,.66,h));
   c+=.10*smoothstep(.12,.5,wisp)*(1.-smoothstep(.1,.5,h));    // fine white veins in the blue
-  c=mix(c, vec3(.80,.93,1.), .28*smoothstep(.72,1.,r));       // soft misty rim
+  c=mix(c, vec3(.35,.62,.98), .28*smoothstep(.72,1.,r));       // soft misty rim
   float m=1.-smoothstep(edge-.018,edge+.006,r);
   gl_FragColor=vec4(min(c,1.)*m,m);
 }`;
