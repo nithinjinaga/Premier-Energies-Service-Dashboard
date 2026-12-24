@@ -39,9 +39,9 @@ test('full.db has the extra columns', () => {
 });
 test('duplicate customers are merged', () => {
   const names = openData().prepare('SELECT DISTINCT complaint_by c FROM complaints').all().map(r => r.c);
-  for (const gone of ['Ntpc', 'NTPC - Jakson Ltd', 'SEMBCORP', 'TRUE SUN TRADING COMPANY', 'Madhav Infra Projects Ltd.'])
+  for (const gone of ['Ntpc', 'NTPC - Jakson Ltd', 'NTPC Limited', 'SEMBCORP', 'TRUE SUN TRADING COMPANY', 'Madhav Infra Projects Ltd.'])
     assert.ok(!names.includes(gone), gone);
-  for (const kept of ['NTPC', 'Sembcorp', 'True Sun Trading Company', 'Madhav Infra Projects Ltd', 'NTPC Limited'])
+  for (const kept of ['NTPC', 'Sembcorp', 'True Sun Trading Company', 'Madhav Infra Projects Ltd'])
     assert.ok(names.includes(kept), kept);
 });
 test('dates are ISO or blank', () => {

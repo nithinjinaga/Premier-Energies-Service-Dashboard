@@ -337,6 +337,7 @@ HIER = {
 CUSTOMER_MAP = {
     "Ntpc": "NTPC",
     "NTPC - Jakson Ltd": "NTPC",
+    "NTPC Limited": "NTPC",
     "SEMBCORP": "Sembcorp",
     "TRUE SUN TRADING COMPANY": "True Sun Trading Company",
     "Madhav Infra Projects Ltd.": "Madhav Infra Projects Ltd",
