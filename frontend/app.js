@@ -133,6 +133,8 @@ $('#csv').onclick=()=>{const c=x=>'"'+String(x??'').replace(/\s*\n\s*/g,', ').re
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+l.join('\r\n')],{type:'text/csv'}));a.download='after-sales-'+page()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)};
 draw(true);
 $('#asof').textContent='Data to '+dmy(D.asof);
-initAsk({db:DB,names:D.d[3],defectCond:DEFECT_COND,mlabel:Object.fromEntries(D.months.map((m,i)=>[m,ML[i].replace(' ','-')])),h:esc});
+const vals=(c,from='complaints')=>rows(`SELECT DISTINCT ${c} FROM ${from} WHERE ${c} IS NOT NULL ORDER BY 1`).flat(),real=' (SELECT * FROM complaints WHERE '+DEFECT_COND+')';
+const known={months:D.months,customers:vals('complaint_by'),places:vals('LOWER(location)'),category:vals('category',real),subcategory:vals('subcategory',real),plant:vals('plant'),state:vals('state'),customer_type:vals('customer_type'),resolution:vals('resolution')};
+initAsk({quick:q=>quickSql(q,known),stamp:'1|'+D.months.at(-1),db:DB,names:D.d[3],defectCond:DEFECT_COND,mlabel:Object.fromEntries(D.months.map((m,i)=>[m,ML[i].replace(' ','-')])),h:esc});
 $('#loading').remove();
 })();

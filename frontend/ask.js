@@ -225,29 +225,46 @@ function fixNames(sql, names = []) {
 }
 
 // One question at a time. Loads the data first, so a bad connection never uses up a request.
-function createAsker({ post, loadDb, runSql, names }) {
+// quick answers common questions on the page; saved remembers the SQL of questions the AI has answered.
+function createAsker({ post, loadDb, runSql, names, quick, saved }) {
   let db = null, running = false;
   const load = () => (db = db || Promise.resolve().then(loadDb).catch(e => { db = null; throw e; }));
-  async function answer(question) {
+  const some = rows => rows.some(r => Object.values(r).some(v => v !== null && v !== ''));
+  function instant(data, question) {
+    const old = saved?.get(question);
+    for (const hit of [quick?.(question), old && { sql: old }]) {
+      if (!hit || checkSql(hit.sql)) continue;
+      try { return { rows: runSql(data, hit.sql), ...hit, instant: true }; } catch (e) { /* ask the AI */ }
+    }
+    if (old) saved.drop(question);
+    return null;
+  }
+  async function answer(question, useAi) {
     let data;
     try { data = await load(); } catch (e) { return { error: 'load_failed' }; }
+    const now = useAi ? null : instant(data, question);
+    if (now) return now;
     let retry;
     for (let i = 0; i < 2; i++) {
       const r = await post(retry ? { question, retry } : { question });
       if (r.error || !r.sql) return { error: r.error || 'cannot_answer' };
       let problem = checkSql(r.sql);
       if (!problem) {
-        try { const f = fixNames(r.sql, names); return { rows: runSql(data, f.sql), ...f }; } catch (e) { problem = e.message; }
+        try {
+          const f = fixNames(r.sql, names), rows = runSql(data, f.sql);
+          if (some(rows)) saved?.set(question, f.sql);
+          return { rows, ...f };
+        } catch (e) { problem = e.message; }
       }
       if (r.retried) break; // the server already used the second request
       retry = { sql: r.sql, error: problem };
     }
     return { error: 'cannot_answer' };
   }
-  const ask = async question => {
+  const ask = async (question, useAi) => {
     if (running) return null;
     running = true;
-    try { return await answer(question); } finally { running = false; }
+    try { return await answer(question, useAi); } finally { running = false; }
   };
   ask.preload = () => load().catch(() => {}); // a failure is reported when a question is asked
   return ask;
@@ -261,14 +278,23 @@ const ASK_MSG = {
   load_failed: "Couldn't load the data. Check your connection and ask again.",
 };
 
-function initAsk({ db, defectCond, mlabel, h, names }) {
+// Saved in this browser only. New data starts a fresh list, because "this month" then means another month.
+function askSaved(stamp) {
+  const KEY = 'ask-saved', tidy = q => q.toLowerCase().replace(/[?!.\s]+/g, ' ').trim();
+  const read = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s.stamp === stamp && Array.isArray(s.list) ? s.list : []; } catch (e) { return []; } };
+  const write = list => { try { localStorage.setItem(KEY, JSON.stringify({ stamp, list: list.slice(-100) })); } catch (e) { /* storage full or blocked */ } };
+  const others = q => read().filter(x => x[0] !== tidy(q));
+  return { get: q => read().find(x => x[0] === tidy(q))?.[1], set: (q, sql) => write([...others(q), [tidy(q), sql]]), drop: q => write(others(q)) };
+}
+
+function initAsk({ db, defectCond, mlabel, h, names, quick, stamp }) {
   const panel = document.getElementById('ask-panel'), out = document.getElementById('ask-out');
   const form = document.getElementById('ask-form'), input = document.getElementById('ask-in'), send = document.getElementById('ask-send');
   const orbs = [...document.querySelectorAll('.ask-orb')];
   let opener = orbs[0];
 
   const ask = createAsker({
-    names,
+    names, quick, saved: askSaved(stamp),
     async loadDb() { // the page's own copy of the data, locked to reading
       db.run('CREATE TEMP VIEW IF NOT EXISTS defects AS SELECT * FROM complaints WHERE ' + defectCond);
       db.run('PRAGMA query_only=ON');
@@ -314,7 +340,7 @@ function initAsk({ db, defectCond, mlabel, h, names }) {
     orbs.forEach(o => o.classList.toggle('busy', on)); // orb.js speeds up on this
   }
 
-  async function submit(question) {
+  async function submit(question, useAi) {
     question = question.trim();
     if (!question || waiting) return;
     document.getElementById('ask-empty')?.remove();
@@ -327,12 +353,12 @@ function initAsk({ db, defectCond, mlabel, h, names }) {
     showLatest();
     const slow = setTimeout(() => turn.querySelector('.ask-dots')?.insertAdjacentHTML('afterend', '<p class="ask-cap">Still working. This can take up to a minute.</p>'), 6000);
     let r;
-    try { r = await ask(question); } catch (e) { r = { error: 'unknown' }; }
+    try { r = await ask(question, useAi); } catch (e) { r = { error: 'unknown' }; }
     clearTimeout(slow);
     const answer = turn.querySelector('.ask-a');
     if (r && r.sql) {
       console.debug('ask:', r.sql);
-      answer.innerHTML = renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h((r.readAs ? `Read as “${r.readAs.join('”, “')}” · ` : '') + askCaption(r.sql, mlabel))}</p>`;
+      answer.innerHTML = renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h((r.readAs ? `Read as “${r.readAs.join('”, “')}” · ` : '') + [askCaption(r.sql, mlabel), ...(r.said || [])].join(' · '))}</p>` + (r.instant ? `<button type="button" class="ask-redo" data-q="${h(question)}">Ask the AI instead</button>` : '');
     } else {
       answer.innerHTML = `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
     }
@@ -340,7 +366,7 @@ function initAsk({ db, defectCond, mlabel, h, names }) {
     setWaiting(false);
   }
   form.onsubmit = e => { e.preventDefault(); if (waiting) return; const q = input.value; input.value = ''; submit(q); syncSend(); input.focus(); };
-  out.onclick = e => { const b = e.target.closest('.ask-ex'); if (b) { submit(b.textContent); input.focus(); } };
+  out.onclick = e => { const again = e.target.closest('.ask-redo'); if (again) { submit(again.dataset.q, true); input.focus(); return; } const b = e.target.closest('.ask-ex'); if (b) { submit(b.textContent); input.focus(); } };
 }
 
 if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows, createAsker };

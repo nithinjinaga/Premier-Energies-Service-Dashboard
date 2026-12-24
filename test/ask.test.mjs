@@ -398,7 +398,7 @@ function asker(over = {}) {
     loadDb: async () => { log.loads++; return over.loadDb ? over.loadDb(log.loads) : 'db'; },
     post: async body => { log.posts.push(body); return replies[Math.min(log.posts.length, replies.length) - 1]; },
     runSql: over.runSql || (() => [{ modules: 5 }]),
-    names: over.names,
+    names: over.names, quick: over.quick, saved: over.saved,
   });
   return { ask, log };
 }
@@ -427,6 +427,28 @@ test('asker corrects a misspelt customer name and says so', async () => {
   assert.equal((await go('panasonik')).sql, sqlFor('panasonic'));
   assert.equal((await go('oneil energy')).sql, sqlFor("o''neil energy"));
   for (const n of ['tata', 'NTPC', 'zzzz', 'abc', "x''y"]) { const r = await go(n); assert.equal(r.sql, sqlFor(n)); assert.equal(r.readAs, undefined); }
+});
+test('asker answers from the page first, then from saved questions, then asks the AI', async () => {
+  const box = new Map(), saved = { get: q => box.get(q), set: (q, s) => box.set(q, s), drop: q => box.delete(q) };
+  const quick = q => (q === 'easy' ? { sql: GOOD_SQL, said: ['closed'] } : null);
+  const { ask, log } = asker({ quick, saved });
+  assert.deepEqual(await ask('easy'), { rows: [{ modules: 5 }], sql: GOOD_SQL, said: ['closed'], instant: true });
+  assert.equal(log.posts.length, 0);
+  assert.equal((await ask('hard')).instant, undefined);
+  assert.equal(box.get('hard'), GOOD_SQL);
+  assert.deepEqual(await ask('hard'), { rows: [{ modules: 5 }], sql: GOOD_SQL, instant: true });
+  assert.equal(log.posts.length, 1);
+  assert.equal((await ask('easy', true)).instant, undefined); // "Ask the AI instead"
+  assert.equal(log.posts.length, 2);
+});
+test('asker never trusts or keeps a bad saved query', async () => {
+  const box = new Map([['q', 'DROP TABLE x']]), saved = { get: q => box.get(q), set: (q, s) => box.set(q, s), drop: q => box.delete(q) };
+  const one = asker({ saved, runSql: () => [{ modules: null }] });
+  assert.equal((await one.ask('q')).sql, GOOD_SQL);
+  assert.equal(one.log.posts.length, 1);
+  assert.equal(box.has('q'), false); // an empty answer is not kept either
+  const two = asker({ quick: () => ({ sql: 'SELECT broken', said: [] }) });
+  assert.equal((await two.ask('q')).sql, GOOD_SQL);
 });
 test('asker does not ask again when the server already retried', async () => {
   const { ask, log } = asker({ replies: [{ sql: GOOD_SQL, retried: true }], runSql: () => { throw new Error('no such column: x'); } });

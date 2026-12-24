@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dashboard 2026</title><link rel="icon" type="image/png" href="data:image/png;base64,__FAVICON__">
 <script defer src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.min.js" integrity="sha384-duTnTXzdX2OJqAotlbsY+3m2wDVo2ups6zXrknvFg2oMp8ldxmiMP8USHQmRu6z0" crossorigin="anonymous"></script>
-<script defer src="ask.js"></script><script defer src="orb.js"></script><script defer src="app.js"></script>
+<script defer src="quick.js"></script><script defer src="ask.js"></script><script defer src="orb.js"></script><script defer src="app.js"></script>
 <style>
 :root{--ink:#121011;--mute:#625c5e;--line:#dedadb;--line-2:#e9e6e7;--page:#e6e3e4;--card:#f6f5f5;--pill:#dcd8d9;--white:#fefdfd;--peach:#eabf91;--peach-2:#f4e0ca;--brown:#8a5420;--green:#1d6b45;--red:#a52c2c;--r:22px;
 --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;--disp:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--ask-d:84px}
@@ -74,6 +74,7 @@ button.row{border:0;background:none;text-align:left;width:calc(100% + 16px);marg
 @media print{.top,.ctl,.ask-orb,.ask{display:none!important}body{background:#fff}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tt{margin-right:auto}.sub:empty{display:none}.pager{display:flex;align-items:center;justify-content:center;gap:14px;padding-top:14px;font-size:13px;color:var(--mute)}.pager .btn{color:var(--ink)}.pager .btn:hover{color:#fff}.btn:disabled,.btn:disabled:hover{background:var(--line-2);color:#8b8486;cursor:default}.pager input{width:64px;height:36px;border:0;border-radius:99px;background:var(--white);text-align:center;color:var(--ink)}
+.ask-redo{border:0;background:none;padding:6px 0 0;font-size:12.5px;color:#554f51;text-decoration:underline;text-underline-offset:3px}.ask-redo:hover{color:var(--ink)}
 .mods{max-height:280px;overflow:auto}.mods div{padding:8px 0;border-top:1px solid var(--line-2);overflow-wrap:anywhere}
 #loading{position:fixed;inset:0;z-index:40;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--page);color:var(--mute)}#loading img{width:52px;animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
 .ask-ball{background:linear-gradient(#fff,#a3d3ff 35%,#1a68ee 80%,#0535b2)}.ask-ball:has(canvas[width]){background:none}
