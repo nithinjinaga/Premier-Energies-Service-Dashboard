@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds ../frontend/index.html from template.html, with the pictures embedded.
+Builds ../frontend/index.html from template.html, with the icon embedded.
 Run ingest.py first. New months need no change here: the page reads them from the data.
 """
 import os
@@ -14,8 +14,7 @@ def read(name):
 
 
 page = read("template.html")
-for mark, name in (("__FAVICON__", "favicon_b64.txt"), ("__HERO__", "hero_b64.txt")):
-    page = page.replace(mark, read(name).strip())
+page = page.replace("__FAVICON__", read("favicon_b64.txt").strip())
 with open(os.path.join(BASE, "..", "frontend", "index.html"), "w", encoding="utf-8", newline="\n") as f:
     f.write(page)
 print("Wrote ../frontend/index.html")
