@@ -28,7 +28,7 @@ const N=D.months.length,mn=(m,o)=>new Date(m+'-02').toLocaleString('en',o),ML=D.
 const [M,PL,CT,ST,CU,CA,SU,W,CL,DF,TS,TW,BK,RS]=[...Array(14).keys()];
 // key, cube column, value list, label, database column
 const FK=[['ct',CT,1,'Customer type','customer_type'],['cust',CU,3,'Customer','complaint_by'],['cat',CA,4,'Defect category','category'],['sub',SU,5,'Sub-category','subcategory'],['state',ST,2,'State','state'],['plant',PL,0,'Plant','plant'],['res',RS,6,'Resolution','resolution']];
-const S={a:N-1,b:N,pend:false,f:{},metric:'closed',bulk:false,find:'',pg:0,rk:'month',rd:'DESC',sort:'n',bucket:''};
+const S={a:0,b:N,pend:false,f:{},metric:'closed',bulk:false,find:'',pg:0,rk:'month',rd:'DESC',sort:'n',bucket:''};
 const PAGES=[['overview','Overview'],['open','Open cases'],['defects','Defects'],['plants','Plants'],['customers','Customers'],['regions','Regions'],['records','Records']];
 const page=()=>PAGES.find(p=>'#'+p[0]===location.hash)?.[0]||'overview',len=()=>S.b-S.a;
 const flt=(r,skip)=>FK.every(([k,c,d])=>k===skip||!S.f[k]||D.d[d][r[c]]===S.f[k])&&(skip==='status'||!S.f.status||(S.f.status==='Closed')===!!r[CL]);
