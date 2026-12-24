@@ -336,6 +336,7 @@ HIER = {
 # Same customer typed two ways in Excel -> one name
 CUSTOMER_MAP = {
     "Ntpc": "NTPC",
+    "NTPC - Jakson Ltd": "NTPC",
     "SEMBCORP": "Sembcorp",
     "TRUE SUN TRADING COMPANY": "True Sun Trading Company",
     "Madhav Infra Projects Ltd.": "Madhav Infra Projects Ltd",
