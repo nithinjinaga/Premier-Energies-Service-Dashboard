@@ -270,6 +270,20 @@ function createAsker({ post, loadDb, runSql, names, quick, saved }) {
   return ask;
 }
 
+// Ready-made questions, grouped by topic. Each one must be answered by quick.js, so they never use up the AI (see quick.test.mjs).
+const ASK_MORE = [
+  'How many modules closed in May?', 'How many modules closed this month?', 'Overall closure rate?', 'Closure rate by plant', 'Closed modules by customer type', 'Closed modules in the last 6 months',
+  'How many modules are still open?', 'Open modules by plant', 'Top 5 customers by open modules', 'Top 5 states with open modules', 'Open modules by month',
+  'What is the average TAT?', 'Average TAT by plant', 'Average TAT by customer type', 'Average TAT this month',
+  'Which plant has the most cold soldering?', 'Top 5 defects', 'Defects by plant', 'Top 5 states with defects', 'Top 5 customers by defects', 'Monthly defects trend', 'Defects by category', 'Which plant has the most glass breakage?', 'Which state has the most hotspots?',
+  'How many modules were replaced?', 'Replaced modules by plant', 'How many modules were rejected?', 'Rejected modules by plant', 'How many complaint numbers this month?',
+];
+// The next few not asked yet, starting after the question just asked.
+function askMore(question, asked, n = 4) {
+  const at = ASK_MORE.indexOf(question) + 1;
+  return [...ASK_MORE.slice(at), ...ASK_MORE.slice(0, at)].filter(q => !asked.has(q)).slice(0, n);
+}
+
 const ASK_MSG = {
   cannot_answer: "I can't answer that reliably. Try rewording it.",
   busy: 'Busy right now. Try again in a minute.',
@@ -317,6 +331,7 @@ function initAsk({ db, defectCond, mlabel, h, names, quick, stamp }) {
   });
 
   let waiting = false;
+  const asked = new Set();
   const syncSend = () => { send.disabled = waiting || !input.value.trim(); };
   input.oninput = syncSend;
 
@@ -344,6 +359,8 @@ function initAsk({ db, defectCond, mlabel, h, names, quick, stamp }) {
     question = question.trim();
     if (!question || waiting) return;
     document.getElementById('ask-empty')?.remove();
+    out.querySelector('.ask-more')?.remove();
+    asked.add(question);
     const turn = document.createElement('div');
     turn.className = 'ask-turn';
     turn.innerHTML = `<p class="ask-q">${h(question)}</p><div class="ask-a"><div class="ask-dots"><span class="ask-sr">Checking the data…</span><i></i><i></i><i></i></div></div>`;
@@ -362,11 +379,13 @@ function initAsk({ db, defectCond, mlabel, h, names, quick, stamp }) {
     } else {
       answer.innerHTML = `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
     }
+    const more = askMore(question, asked);
+    if (more.length) turn.insertAdjacentHTML('beforeend', `<div class="ask-more"><p>More questions</p>${more.map(q => `<button type="button" class="ask-ex">${h(q)}</button>`).join('')}</div>`);
     showLatest();
     setWaiting(false);
   }
   form.onsubmit = e => { e.preventDefault(); if (waiting) return; const q = input.value; input.value = ''; submit(q); syncSend(); input.focus(); };
-  out.onclick = e => { const again = e.target.closest('.ask-redo'); if (again) { submit(again.dataset.q, true); input.focus(); return; } const b = e.target.closest('.ask-ex'); if (b) { submit(b.textContent); input.focus(); } };
+  out.onclick = e => { const again = e.target.closest('.ask-redo'); if (again) { submit(again.dataset.q, true); input.focus(); return; } const b = e.target.closest('.ask-ex'); if (b) { submit(b.textContent); if (matchMedia('(hover:hover)').matches) input.focus(); } };
 }
 
-if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows, createAsker };
+if (typeof module !== 'undefined') module.exports = { checkSql, askCaption, renderRows, createAsker, ASK_MORE, askMore };

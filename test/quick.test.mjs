@@ -68,3 +68,22 @@ test('an open row is dropped once the same serial is closed later', () => {
 test('a rejected, credited or repaired and settled case is never left open', () => {
   assert.deepEqual(run("SELECT serial FROM complaints WHERE status='WIP' AND (resolution IN ('Rejected','Credit Note') OR (resolution='Repair' AND settle_date!=''))"), []);
 });
+test('every ready-made question is answered without the AI', () => {
+  const start = [...read('backend/template.html').toString().matchAll(/class="ask-ex">([^<]+)</g)].map(m => m[1]);
+  assert.ok(start.length >= 6 && start.every(q => ask.ASK_MORE.includes(q)), 'the opening questions come from the list');
+  assert.equal(new Set(ask.ASK_MORE).size, ask.ASK_MORE.length);
+  for (const q of ask.ASK_MORE) {
+    const r = go(q);
+    assert.ok(r, 'needs the AI: ' + q);
+    assert.equal(ask.checkSql(r.sql), null, r.sql);
+    const rows = run(r.sql);
+    assert.ok(rows.length && rows[0].at(-1) !== null, 'empty answer: ' + q);
+  }
+});
+test('the next questions are new ones, closest topic first', () => {
+  const L = ask.ASK_MORE;
+  assert.deepEqual(ask.askMore(L[2], new Set([L[2], L[3]])), [L[4], L[5], L[6], L[7]]);
+  assert.deepEqual(ask.askMore(L.at(-1), new Set([L.at(-1), L[0]])), L.slice(1, 5));
+  assert.deepEqual(ask.askMore('something typed', new Set()), L.slice(0, 4));
+  assert.deepEqual(ask.askMore(L[0], new Set(L)), []);
+});
