@@ -1220,5 +1220,6 @@
   "q": "predict how many defects we will get next quarter",
   "refuse": true,
   "note": "Forecasting; data is historical only."
- }
+ },
+  {"id":75,"q":"panasonic has 3 moduoes waiting , could you show what are those","ref":"SELECT serial FROM complaints WHERE complaint_by LIKE '%panasonic%' AND status='WIP'"}
 ]

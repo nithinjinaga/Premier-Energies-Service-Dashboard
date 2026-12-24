@@ -17,6 +17,7 @@ const cond = readFileSync(join(root, 'frontend/app.js'), 'utf8').match(/const DE
 db.exec(`CREATE VIEW defects AS SELECT * FROM complaints WHERE ${cond}; PRAGMA query_only=ON`);
 const run = sql => db.prepare(sql).all().map(r => ({ ...r }));
 
+const names = run('SELECT DISTINCT complaint_by n FROM complaints').map(r => r.n);
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',').map(Number);
 const source = process.argv.find(a => a.startsWith('--file='))?.slice(7) ?? 'test/questions.json';
 const cases = JSON.parse(readFileSync(join(root, source), 'utf8')).filter(c => !only || only.includes(c.id));
@@ -57,7 +58,7 @@ let errorsInARow = 0;
 async function worker() { // two at a time, request starts still GAP apart
   for (let c; errorsInARow < 4 && (c = queue.shift());) {
     const seen = [], t = Date.now();
-    const r = await ask.createAsker({ loadDb: () => db, post: b => post(b, seen), runSql: (_, sql) => run(sql) })(c.q);
+    const r = await ask.createAsker({ names, loadDb: () => db, post: b => post(b, seen), runSql: (_, sql) => run(sql) })(c.q);
     let mark;
     if (r.error && r.error !== 'cannot_answer') mark = 'ERROR';
     else if (c.refuse) mark = r.error ? 'PASS' : 'WRONG';

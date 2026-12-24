@@ -195,8 +195,37 @@ function renderRows(rows, h, mlabel = {}) {
   return `<ol class="ask-list">${items}</ol>` + (rows.length > ASK_MAX ? `<p class="ask-lbl">Showing the first ${ASK_MAX}.</p>` : '');
 }
 
+// Letters to change to turn a into b.
+function askGap(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+// A customer name that matches nobody is swapped for the closest real one: one letter wrong in every four at most.
+function fixNames(sql, names = []) {
+  const readAs = [], real = names.map(n => String(n || '').toLowerCase());
+  const fixed = sql.replace(/(\bcomplaint_by\s+like\s+'%)([^'%_]{4,60})(%')/gi, (all, a, term, z) => {
+    const t = term.toLowerCase().trim(), size = t.split(/\s+/).length;
+    if (real.some(n => n.includes(t))) return all;
+    let best = null, gap = Math.floor(t.length / 4) + 1;
+    for (const words of real.map(n => n.split(/\s+/)))
+      for (let i = 0; i + size <= words.length; i++) {
+        const w = words.slice(i, i + size).join(' '), g = askGap(t, w);
+        if (g < gap) { gap = g; best = w; }
+      }
+    if (!best) return all;
+    readAs.push(best);
+    return a + best.replace(/'/g, "''") + z;
+  });
+  return readAs.length && !checkSql(fixed) ? { sql: fixed, readAs: [...new Set(readAs)] } : { sql };
+}
+
 // One question at a time. Loads the data first, so a bad connection never uses up a request.
-function createAsker({ post, loadDb, runSql }) {
+function createAsker({ post, loadDb, runSql, names }) {
   let db = null, running = false;
   const load = () => (db = db || Promise.resolve().then(loadDb).catch(e => { db = null; throw e; }));
   async function answer(question) {
@@ -208,7 +237,7 @@ function createAsker({ post, loadDb, runSql }) {
       if (r.error || !r.sql) return { error: r.error || 'cannot_answer' };
       let problem = checkSql(r.sql);
       if (!problem) {
-        try { return { rows: runSql(data, r.sql), sql: r.sql }; } catch (e) { problem = e.message; }
+        try { const f = fixNames(r.sql, names); return { rows: runSql(data, f.sql), ...f }; } catch (e) { problem = e.message; }
       }
       if (r.retried) break; // the server already used the second request
       retry = { sql: r.sql, error: problem };
@@ -232,13 +261,14 @@ const ASK_MSG = {
   load_failed: "Couldn't load the data. Check your connection and ask again.",
 };
 
-function initAsk({ db, defectCond, mlabel, h }) {
+function initAsk({ db, defectCond, mlabel, h, names }) {
   const panel = document.getElementById('ask-panel'), out = document.getElementById('ask-out');
   const form = document.getElementById('ask-form'), input = document.getElementById('ask-in'), send = document.getElementById('ask-send');
   const orbs = [...document.querySelectorAll('.ask-orb')];
   let opener = orbs[0];
 
   const ask = createAsker({
+    names,
     async loadDb() { // the page's own copy of the data, locked to reading
       db.run('CREATE TEMP VIEW IF NOT EXISTS defects AS SELECT * FROM complaints WHERE ' + defectCond);
       db.run('PRAGMA query_only=ON');
@@ -295,12 +325,14 @@ function initAsk({ db, defectCond, mlabel, h }) {
     if (out.children.length > 20) out.firstElementChild.remove();
     setWaiting(true);
     showLatest();
+    const slow = setTimeout(() => turn.querySelector('.ask-dots')?.insertAdjacentHTML('afterend', '<p class="ask-cap">Still working. This can take up to a minute.</p>'), 6000);
     let r;
     try { r = await ask(question); } catch (e) { r = { error: 'unknown' }; }
+    clearTimeout(slow);
     const answer = turn.querySelector('.ask-a');
     if (r && r.sql) {
       console.debug('ask:', r.sql);
-      answer.innerHTML = renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h(askCaption(r.sql, mlabel))}</p>`;
+      answer.innerHTML = renderRows(r.rows, h, mlabel) + `<p class="ask-cap">${h((r.readAs ? `Read as “${r.readAs.join('”, “')}” · ` : '') + askCaption(r.sql, mlabel))}</p>`;
     } else {
       answer.innerHTML = `<p class="ask-msg">${h(ASK_MSG[r && r.error] || 'Something went wrong. Please try again.')}</p>`;
     }

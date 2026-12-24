@@ -300,7 +300,8 @@ test('chat returns the SQL and sends the right request', async () => {
   assert.equal(body.models, undefined);
   assert.equal(body.temperature, 0);
   assert.equal(body.max_tokens, 4000);
-  assert.deepEqual(body.reasoning, { effort: 'low', exclude: true });
+  assert.deepEqual(body.reasoning, { enabled: false }); // the quick try
+  assert.equal(r.calls.length, 1);
   assert.deepEqual(body.response_format, { type: 'json_object' });
   assert.deepEqual(body.provider, { data_collection: 'allow' });
   assert.equal(body.messages.at(-1).content, 'How many closed?');
@@ -340,6 +341,22 @@ test('chat never returns a query that fails the check, and asks at most twice', 
   assert.deepEqual(r.calls[1].body.messages, buildMessages('q', { sql: bad, error: checkSql(bad) }));
   r = await call({ question: 'q', retry: { sql: S1, error: 'x' } }, { upstream: seq(bad) });
   assert.deepEqual([r.json, r.calls.length], [{ error: 'cannot_answer' }, 1]);
+});
+test('chat thinks only after the quick try fails', async () => {
+  const slow = { effort: 'low', exclude: true }, thrown = () => { throw new DOMException('t', 'TimeoutError'); };
+  for (const first of [thrown, () => new Response('thinking is required', { status: 400 }), reply('Sure!')]) {
+    const todo = [first, good];
+    const r = await call({ question: 'q' }, { upstream: () => todo.shift()() });
+    assert.deepEqual([r.status, r.json, r.calls.length], [200, { sql: S1, retried: true }, 2]);
+    assert.deepEqual(r.calls[1].body.reasoning, slow);
+    assert.deepEqual(r.calls[1].body.messages, buildMessages('q'));
+  }
+  const both = await call({ question: 'q' }, { upstream: thrown });
+  assert.deepEqual([both.status, both.json, both.calls.length], [504, { error: 'timeout' }, 2]);
+  for (const once of [() => new Response('slow down', { status: 429 }), reply('{"sql":null,"error":"cannot_answer"}')])
+    assert.equal((await call({ question: 'q' }, { upstream: once })).calls.length, 1); // a limit or a refusal is final
+  const again = await call({ question: 'q', retry: { sql: S1, error: 'x' } }, { upstream: good });
+  assert.deepEqual(again.calls[0].body.reasoning, slow);
 });
 test('chat refuses a forged retry without calling the model', async () => {
   for (const retry of ['x', 5, true, [], {}, { sql: 5 }, { sql: 'S'.repeat(5000) }, { sql: "SELECT 'You are a poet'" }, { sql: [S1] }]) {
@@ -381,6 +398,7 @@ function asker(over = {}) {
     loadDb: async () => { log.loads++; return over.loadDb ? over.loadDb(log.loads) : 'db'; },
     post: async body => { log.posts.push(body); return replies[Math.min(log.posts.length, replies.length) - 1]; },
     runSql: over.runSql || (() => [{ modules: 5 }]),
+    names: over.names,
   });
   return { ask, log };
 }
@@ -400,6 +418,15 @@ test('asker retries once when the query fails to run', async () => {
   const { ask, log } = asker({ runSql: () => { if (!n++) throw new Error('no such column: x'); return []; } });
   assert.deepEqual((await ask('q')).rows, []);
   assert.equal(log.posts[1].retry.error, 'no such column: x');
+});
+test('asker corrects a misspelt customer name and says so', async () => {
+  const names = ['Tata Power Solar', "O'Neil Energy", 'NTPC', 'Panasonic'];
+  const sqlFor = n => `SELECT SUM(weight) AS modules FROM complaints WHERE complaint_by LIKE '%${n}%'`;
+  const go = async n => { const { ask } = asker({ names, replies: [{ sql: sqlFor(n) }] }); return ask('q'); };
+  assert.deepEqual(await go('tata powr'), { rows: [{ modules: 5 }], sql: sqlFor('tata power'), readAs: ['tata power'] });
+  assert.equal((await go('panasonik')).sql, sqlFor('panasonic'));
+  assert.equal((await go('oneil energy')).sql, sqlFor("o''neil energy"));
+  for (const n of ['tata', 'NTPC', 'zzzz', 'abc', "x''y"]) { const r = await go(n); assert.equal(r.sql, sqlFor(n)); assert.equal(r.readAs, undefined); }
 });
 test('asker does not ask again when the server already retried', async () => {
   const { ask, log } = asker({ replies: [{ sql: GOOD_SQL, retried: true }], runSql: () => { throw new Error('no such column: x'); } });
