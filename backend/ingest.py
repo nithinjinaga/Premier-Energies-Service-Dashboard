@@ -386,6 +386,14 @@ def read_tat(val):
     except (ValueError, TypeError):
         return None
 
+FINAL = {"rejected", "credit note"}  # these end a case even if the sheet still says WIP
+
+def read_status(v, cm):
+    status = clean(v[cm["status"]])
+    if status.lower() == "wip" and len(v) > cm["resolution"] and clean(v[cm["resolution"]]).lower() in FINAL:
+        return "Closed"
+    return status
+
 unmapped = {}
 rows = []
 
@@ -424,7 +432,7 @@ def collect(ws, cm, month_of, min_len):
             "customer_type": {"Pump": "Solar Pump"}.get(cust_type, cust_type) or "Unknown",
             "project":       clean(v[cm["project"]]) or "Unknown",
             "state":         norm_state(v[cm["state"]]),
-            "status":        clean(v[cm["status"]]) or "Unknown",
+            "status":        read_status(v, cm) or "Unknown",
             "plant":         PLANT_MAP.get(plant, plant) or "Unknown",
             "module_type":   clean(v[cm["module_type"]]) or "Unknown",
             "category":      category,
@@ -483,7 +491,7 @@ for fname, sheet, month, eval_idx, serial_idx, action_idx in SOURCES:
     cm = col_map(eval_idx)
 
     def month_of(v, cm=cm, month=month):
-        if clean(v[cm["status"]]).lower() == "closed":
+        if read_status(v, cm).lower() == "closed":
             sd = v[cm["settle_date"]] if len(v) > cm["settle_date"] else None
             return date_month(sd) or month
         return month
@@ -498,7 +506,7 @@ for fname, sheet, eval_idx, min_month, max_month in TRACKER_SOURCES:
     cm = col_map(eval_idx)
 
     def month_of(v, cm=cm, lo=min_month, hi=max_month):
-        if clean(v[cm["status"]]).lower().startswith("closed"):
+        if read_status(v, cm).lower().startswith("closed"):
             m = date_month(v[cm["settle_date"]]) or date_month(v[0])
         else:
             m = date_month(v[0])
