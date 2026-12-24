@@ -61,6 +61,10 @@ test('common wordings give the right query', () => {
   assert.match(go('status of NSM200814037').sql, /serial='NSM200814037'/);
   assert.deepEqual(go('P5 closed modules').said, ['P5 - PEGPL', 'closed']);
 });
+test('an open row is dropped once the same serial is closed later', () => {
+  assert.deepEqual(run("SELECT a.serial FROM complaints a JOIN complaints b ON a.serial=b.serial AND b.status='Closed' AND b.month>=a.month AND b.settle_date>=a.received_date WHERE a.status='WIP' AND a.serial!=''"), []);
+  assert.deepEqual(run("SELECT status FROM complaints WHERE serial='NSMP24101693752' AND complaint_no='PE19012603'"), [['Closed']]);
+});
 test('a rejected, credited or repaired and settled case is never left open', () => {
   assert.deepEqual(run("SELECT serial FROM complaints WHERE status='WIP' AND (resolution IN ('Rejected','Credit Note') OR (resolution='Repair' AND settle_date!=''))"), []);
 });

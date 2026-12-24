@@ -518,6 +518,24 @@ for fname, sheet, eval_idx, min_month, max_month in TRACKER_SOURCES:
     collect(ws, cm, month_of, max(cm.values()))
     wb.close()
 
+# An open row left behind in an old sheet is dropped once the same serial is closed in the same or a later month.
+# A module closed before the open row was received has come back, so that row stays open.
+closed_rows = {}
+for r in rows:
+    if r["serial"] and r["status"].lower().startswith("closed"):
+        closed_rows.setdefault(r["serial"], []).append(r)
+
+def is_stale(r):
+    return r["status"].lower() == "wip" and any(
+        c["month"] >= r["month"] and (not c["settle_date"] or not r["received_date"] or c["settle_date"] >= r["received_date"])
+        for c in closed_rows.get(r["serial"], ()))
+
+stale = [r for r in rows if is_stale(r)]
+rows = [r for r in rows if not is_stale(r)]
+print(f"\nOld open rows ignored, closed later: {len(stale)}")
+for r in stale:
+    print(f"   {r['month']} {r['serial']} {r['complaint_by']} {r['complaint_no']}")
+
 print(f"\nTotal embedded rows: {len(rows):,}")
 print(f"True module count (weighted): {sum(r['weight'] for r in rows):,}")
 
