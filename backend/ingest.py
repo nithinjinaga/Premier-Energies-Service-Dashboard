@@ -390,8 +390,11 @@ FINAL = {"rejected", "credit note"}  # these end a case even if the sheet still 
 
 def read_status(v, cm):
     status = clean(v[cm["status"]])
-    if status.lower() == "wip" and len(v) > cm["resolution"] and clean(v[cm["resolution"]]).lower() in FINAL:
-        return "Closed"
+    if status.lower() == "wip" and len(v) > cm["resolution"]:
+        resolution = clean(v[cm["resolution"]]).lower()
+        repaired = resolution == "repair" and len(v) > cm["settle_date"] and date_month(v[cm["settle_date"]])
+        if resolution in FINAL or repaired:
+            return "Closed"
     return status
 
 unmapped = {}
